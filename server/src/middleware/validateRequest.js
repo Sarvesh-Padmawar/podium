@@ -1,6 +1,6 @@
-export function validateRequest(schema) {
-  return function validateBody(request, response, next) {
-    const result = schema.safeParse(request.body ?? {});
+export function validateRequest(schema, source = 'body') {
+  return function validateRequestData(request, response, next) {
+    const result = schema.safeParse(request[source] ?? {});
 
     if (!result.success) {
       return response.status(400).json({
@@ -12,7 +12,10 @@ export function validateRequest(schema) {
       });
     }
 
-    request.body = result.data;
+    request.validated = { ...request.validated, [source]: result.data };
+    if (source === 'body') {
+      request.body = result.data;
+    }
     next();
   };
 }

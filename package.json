@@ -9,7 +9,8 @@
     "dev": "concurrently \"npm run dev -w server\" \"npm run dev -w client\"",
     "dev:client": "npm run dev -w client",
     "dev:server": "npm run dev -w server",
-    "build": "npm run build -w client"
+    "build": "npm run build -w client",
+    "seed:topics": "npm run seed:topics -w server"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

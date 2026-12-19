@@ -41,3 +41,11 @@ Decision: Keep relative `/api` requests when `VITE_API_BASE_URL` is unset, and u
 Reason: Vite's development proxy handles the relative path locally; production Vercel does not inherit that proxy, so it needs the Render origin. The bearer header can then be sent cross-origin with the server's configured `CLIENT_ORIGIN` CORS allowlist.
 
 Alternative rejected: Hardcoding the Render URL in client code, which would tie source code to one deployment.
+
+## 6. Daily topic selection and IST calendar date
+
+Decision: Use a deterministic topic index derived from the IST calendar date and the active topics sorted by creation time and id. Keep the topic list in MongoDB but do not store one document per day.
+
+Reason: Every user sees the same topic for the same track on an IST day, with no per-day database writes. The IST utility shifts the current UTC timestamp by 330 minutes and reads UTC fields from the shifted value, so it does not depend on the server's host timezone.
+
+Alternative rejected: Storing a topic-of-the-day document, which would make the daily assignment explicit but would require writes, keying, cleanup, and consistency handling for each track and date.

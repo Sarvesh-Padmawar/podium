@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
+import Prep from './pages/Prep.jsx';
 
 function Home() {
   const { user, logout } = useAuth();
@@ -31,6 +32,12 @@ function Home() {
         <p className="mt-2 text-sm text-slate-400">
           Introvert mode: {user.introvertMode ? 'On' : 'Off'}
         </p>
+        <Link
+          className="mt-8 inline-block rounded-lg bg-indigo-600 px-4 py-2 font-semibold hover:bg-indigo-500"
+          to="/prep"
+        >
+          Open daily prep
+        </Link>
         {error && (
           <p className="mt-4 text-sm text-red-300" role="alert">
             {error}
@@ -56,6 +63,14 @@ function App() {
         element={
           <ProtectedRoute>
             <Home />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/prep"
+        element={
+          <ProtectedRoute>
+            <Prep />
           </ProtectedRoute>
         }
       />

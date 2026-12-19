@@ -6,7 +6,9 @@
   "main": "src/server.js",
   "scripts": {
     "dev": "nodemon src/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "seed:topics": "node src/scripts/seedTopics.js",
+    "test:ist-date": "node --test src/utils/istDate.test.js"
   },
   "keywords": [],
   "author": "",
