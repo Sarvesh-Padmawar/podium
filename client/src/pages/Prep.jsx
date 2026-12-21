@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
@@ -113,6 +114,12 @@ export default function Prep() {
             <p className="mt-3 text-xl font-semibold leading-relaxed">
               {topic.text}
             </p>
+            <Link
+              className="mt-5 inline-flex w-full justify-center rounded-lg bg-indigo-600 px-4 py-3 font-semibold hover:bg-indigo-500"
+              to={`/practice?track=${encodeURIComponent(track)}`}
+            >
+              Start today’s practice
+            </Link>
           </div>
         )}
       </section>

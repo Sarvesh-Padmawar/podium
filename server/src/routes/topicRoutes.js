@@ -10,7 +10,7 @@ import { validateRequest } from '../middleware/validateRequest.js';
 const todayQuerySchema = z
   .object({
     track: z
-      .enum(['placement_hr', 'tech_60s', 'abstract'])
+      .enum(['placement_hr', 'tech_60s', 'abstract', 'research'])
       .optional()
       .default('placement_hr'),
   })

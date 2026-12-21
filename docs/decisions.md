@@ -49,3 +49,27 @@ Decision: Use a deterministic topic index derived from the IST calendar date and
 Reason: Every user sees the same topic for the same track on an IST day, with no per-day database writes. The IST utility shifts the current UTC timestamp by 330 minutes and reads UTC fields from the shifted value, so it does not depend on the server's host timezone.
 
 Alternative rejected: Storing a topic-of-the-day document, which would make the daily assignment explicit but would require writes, keying, cleanup, and consistency handling for each track and date.
+
+## 7. Research and opinion topic track
+
+Decision: Add `research` as a fourth topic track and provide its label through the tracks API. The Prep selector continues to render the API-provided track list.
+
+Reason: Research prompts invite preparation and evidence-based opinions while keeping the client track list aligned with server configuration. The seed script upserts topics by the `{ track, text }` pair, so rerunning it updates existing matching records instead of inserting duplicates.
+
+Alternative rejected: Hard-coding the research option only in the client or inserting seed records unconditionally, which could cause client/server mismatch or duplicate topics on repeated runs.
+
+## 8. Local practice recording lifecycle
+
+Decision: Keep research notes and up to two practice recordings in page memory, without uploading. Use timestamp-based countdowns, browser-detected recording MIME types, and release camera tracks and playback object URLs when the session ends.
+
+Reason: This phase needs a complete practice experience without introducing upload or storage behavior. Timestamp-derived timers remain accurate when browser callbacks are delayed, and capability checks accommodate different browser recording formats.
+
+Alternative rejected: Adding a recording library or persisting media before the upload flow is designed; the browser APIs already provide the required capture and playback behavior.
+
+## 9. Pausable practice recordings
+
+Decision: Let the user pause/resume a take or finish early and review it. Anchor the countdown and progress indicator to the recorder's `start` event, and pause both together.
+
+Reason: Starting the clock when capture actually begins keeps its elapsed progress aligned with the recorded clip. Pausing the clock with capture makes the selected speaking duration represent active speaking time.
+
+Alternative rejected: Letting a paused recording consume its remaining time, which would stop the take while the user is not recording.

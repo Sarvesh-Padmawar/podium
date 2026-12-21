@@ -10,7 +10,7 @@ const topicSchema = new mongoose.Schema(
     track: {
       type: String,
       required: true,
-      enum: ['placement_hr', 'tech_60s', 'abstract'],
+      enum: ['placement_hr', 'tech_60s', 'abstract', 'research'],
     },
     isActive: {
       type: Boolean,

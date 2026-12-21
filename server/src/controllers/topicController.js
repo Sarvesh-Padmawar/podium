@@ -5,6 +5,7 @@ const TRACKS = [
   { id: 'placement_hr', label: 'Placement HR' },
   { id: 'tech_60s', label: 'Tech 60 Seconds' },
   { id: 'abstract', label: 'Abstract' },
+  { id: 'research', label: 'Research & Opinion' },
 ];
 
 function getUtcDayIndex(istDate) {

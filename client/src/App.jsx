@@ -5,6 +5,7 @@ import { useAuth } from './context/AuthContext.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Prep from './pages/Prep.jsx';
+import Practice from './pages/Practice.jsx';
 
 function Home() {
   const { user, logout } = useAuth();
@@ -71,6 +72,14 @@ function App() {
         element={
           <ProtectedRoute>
             <Prep />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/practice"
+        element={
+          <ProtectedRoute>
+            <Practice />
           </ProtectedRoute>
         }
       />

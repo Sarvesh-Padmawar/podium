@@ -54,6 +54,23 @@ const topicsByTrack = {
     'Why do first impressions matter?',
     'What does it mean to be a good listener?',
   ],
+  research: [
+    'Should India adopt a four-day work week?',
+    'Can India meet its climate goals while sustaining rapid economic growth?',
+    'Should social media platforms be legally responsible for curbing misinformation?',
+    'How could the growth of UPI change the future of cash and digital payments?',
+    'Should Indian cities restrict private vehicles to reduce air pollution?',
+    'Should employees have a legal right to disconnect after work hours?',
+    'Should AI-generated images and videos always be clearly labeled?',
+    'How should India balance innovation and privacy when regulating digital personal data?',
+    'Can green hydrogen meaningfully reduce India’s dependence on fossil fuels?',
+    'Should gig workers receive benefits similar to those of full-time employees?',
+    'Will India’s open digital commerce network make online markets more competitive?',
+    'Should nuclear power play a larger role in India’s clean-energy transition?',
+    'How might generative AI change entry-level jobs over the next five years?',
+    'Should public services use facial recognition, and what safeguards would be necessary?',
+    'Should data centers face stricter rules for electricity and water consumption?',
+  ],
 };
 
 async function seedTopics() {
