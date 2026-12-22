@@ -72,6 +72,11 @@ const attemptSchema = new mongoose.Schema(
     scorecard: {
       type: mongoose.Schema.Types.Mixed,
     },
+    geminiUsage: {
+      promptTokenCount: { type: Number, min: 0, default: null },
+      outputTokenCount: { type: Number, min: 0, default: null },
+      totalTokenCount: { type: Number, min: 0, default: null },
+    },
     analysisError: {
       type: String,
       maxlength: 500,

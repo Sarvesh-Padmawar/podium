@@ -121,3 +121,19 @@ Decision: Persist `uploaded`, `analyzing`, `analyzed`, and `failed` states. Clai
 Reason: The atomic claim prevents concurrent duplicate model calls, while persisted failures let the owner see a useful error and retry. A stale claim can be recovered after a server interruption, and the download cap bounds per-request memory use for this short-recording phase.
 
 Alternative rejected: Relying on client-side button disabling, which cannot prevent parallel requests; adding Redis-based distributed quotas now, which would be more infrastructure than this phase needs. The in-memory limit resets on restart and is not shared across multiple server instances.
+
+## 16. Progress-aware coaching history
+
+Decision: Store a one-profile-per-user `CoachingProfile`, load the last five analyzed attempts in server code, and build a compact history block containing only track, take, date, validated scores, approved mistake tags, and the previous focus. Compute score deltas and same-track averages in Node rather than asking the model to calculate them.
+
+Reason: Server-computed deltas are reproducible, and limiting history to code-validated fields reduces prompt injection and prevents raw transcripts or free-form attempt data from becoming model instructions. Cross-track attempts may appear as labeled context but are excluded from same-track comparisons.
+
+Alternative rejected: Sending raw transcripts or full attempt documents to the scorecard prompt, or asking Gemini to infer progress from a text-only conversation history. Both approaches make progress claims less verifiable and expose more stored content.
+
+## 17. Gemini cost metadata and model configuration
+
+Decision: Sum Gemini `usageMetadata` across transcript and scorecard calls and persist `promptTokenCount`, `outputTokenCount`, and `totalTokenCount` on each successful `Attempt`. Read the model name from `GEMINI_MODEL`, defaulting to `gemini-helium`.
+
+Reason: Usage is provider-returned data and should be stored separately from the scorecard. A server-side model constant and environment override keep model changes in configuration rather than source edits.
+
+Alternative rejected: Counting provider calls or estimating cost locally, which would not represent Gemini's reported token usage.

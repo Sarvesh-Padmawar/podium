@@ -1,5 +1,19 @@
 import { z } from 'zod';
 
+export const mistakeTags = [
+  'filler_words',
+  'speaking_too_fast',
+  'speaking_too_slow',
+  'weak_opening',
+  'no_conclusion',
+  'rambling',
+  'low_eye_contact',
+  'tense_errors',
+  'grammar_other',
+  'unclear_structure',
+  'monotone',
+];
+
 const transcriptSegmentSchema = z.object({
   startSeconds: z.number().finite().min(0),
   endSeconds: z.number().finite().min(0),
@@ -32,13 +46,18 @@ export function createScorecardSchema(noteCount) {
       noteIndex: z.number().int().min(0).max(Math.max(noteCount - 1, 0)),
       explanation: z.string().trim().min(1).max(300),
     }).strict()).max(noteCount),
-    improvements: z.array(z.string().trim().min(1).max(300)).min(1).max(5),
     mistakes: z.array(z.object({
       timestampSeconds: z.number().finite().min(0).max(3600),
-      mistake: z.string().trim().min(1).max(300),
+      tag: z.enum(mistakeTags),
+      explanation: z.string().trim().min(1).max(300),
       improvedRewrite: z.string().trim().min(1).max(500),
     }).strict()).length(3),
     nextAttemptFocus: z.string().trim().min(1).max(300),
+    previousFocusFollowed: z.boolean().nullable(),
+    improvements: z.array(z.string().trim().min(1).max(300)).min(1).max(5),
+    regressions: z.array(z.string().trim().min(1).max(300)).max(5),
+    recurringIssues: z.array(z.enum(mistakeTags)).max(mistakeTags.length),
+    focusForNext: z.string().trim().min(1).max(300),
   }).strict();
 }
 

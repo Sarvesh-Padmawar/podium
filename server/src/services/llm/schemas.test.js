@@ -17,13 +17,17 @@ test('validates transcript segment timing and scorecard output shape', () => {
     deliveryScore: { score: 8, feedback: 'Steady pace.' },
     bodyLanguageNotes: ['Looked toward the camera.'],
     researchNotesUsed: [{ noteIndex: 0, explanation: 'Used as evidence.' }],
-    improvements: ['Add a concrete example.'],
     mistakes: [
-      { timestampSeconds: 1, mistake: 'Vague claim.', improvedRewrite: 'Name the outcome.' },
-      { timestampSeconds: 2, mistake: 'Long pause.', improvedRewrite: 'Use a shorter transition.' },
-      { timestampSeconds: 3, mistake: 'Repeated point.', improvedRewrite: 'Summarize once.' },
+      { timestampSeconds: 1, tag: 'filler_words', explanation: 'Used a filler.', improvedRewrite: 'Name the outcome.' },
+      { timestampSeconds: 2, tag: 'rambling', explanation: 'Repeated a point.', improvedRewrite: 'Use a shorter transition.' },
+      { timestampSeconds: 3, tag: 'unclear_structure', explanation: 'The order was unclear.', improvedRewrite: 'Summarize once.' },
     ],
     nextAttemptFocus: 'Support one claim with an example.',
+    previousFocusFollowed: null,
+    improvements: ['Add a concrete example.'],
+    regressions: [],
+    recurringIssues: ['filler_words'],
+    focusForNext: 'Support one claim with an example.',
   });
 
   assert.equal(transcript.success, true);
@@ -40,6 +44,10 @@ test('rejects invalid score ranges, note indexes, and mistake counts', () => {
     improvements: ['Add a concrete example.'],
     mistakes: [],
     nextAttemptFocus: 'Support one claim with an example.',
+    previousFocusFollowed: null,
+    regressions: [],
+    recurringIssues: [],
+    focusForNext: 'Support one claim with an example.',
   });
 
   assert.equal(scorecard.success, false);

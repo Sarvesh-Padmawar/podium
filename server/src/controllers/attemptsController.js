@@ -1,10 +1,12 @@
 import Attempt from '../models/Attempt.js';
 import Topic from '../models/Topic.js';
+import CoachingProfile from '../models/CoachingProfile.js';
 import { createPrivateVideoUrl } from '../services/cloudinaryDeliveryService.js';
 import { analyzeAttemptVideo } from '../services/attemptAnalysisService.js';
 import { consumeAnalysisRateLimit } from '../middleware/analysisRateLimit.js';
 import { isCloudinaryPublicIdOwnedByUser } from '../services/attemptService.js';
 import { getIstDateString } from '../utils/istDate.js';
+import { buildCoachingHistory } from '../services/coachingHistory.js';
 
 function toAttemptResponse(attempt) {
   return {
@@ -23,11 +25,63 @@ function toAttemptResponse(attempt) {
     transcript: attempt.transcript,
     metrics: attempt.metrics,
     scorecard: attempt.scorecard,
+    geminiUsage: attempt.geminiUsage,
     analysisError: attempt.analysisError,
     analysisStartedAt: attempt.analysisStartedAt,
     analyzedAt: attempt.analyzedAt,
     createdAt: attempt.createdAt,
   };
+}
+
+export async function updateCoachingProfile({ userId, track, scorecard }) {
+  const profile = await CoachingProfile.findOne({ user: userId });
+  const profileTagCounts = profile?.tagCounts;
+  const tagCounts = profileTagCounts instanceof Map
+    ? Object.fromEntries(profileTagCounts)
+    : { ...(profileTagCounts?.toObject?.() || profileTagCounts || {}) };
+
+  for (const mistake of scorecard.mistakes || []) {
+    tagCounts[mistake.tag] = (tagCounts[mistake.tag] || 0) + 1;
+  }
+
+  const strengths = [];
+  if (scorecard.structureScore.score >= 8) strengths.push('structure');
+  if (scorecard.contentScore.score >= 8) strengths.push('content');
+  if (scorecard.deliveryScore.score >= 8) strengths.push('delivery');
+
+  const recentAttempts = await Attempt.find({
+    user: userId,
+    track,
+    status: 'analyzed',
+  })
+    .sort({ analyzedAt: -1 })
+    .limit(5)
+    .lean();
+
+  const average = (field) => {
+    if (recentAttempts.length === 0) return 0;
+    return recentAttempts.reduce((sum, attempt) => (
+      sum + attempt.scorecard[field].score
+    ), 0) / recentAttempts.length;
+  };
+
+  await CoachingProfile.findOneAndUpdate(
+    { user: userId },
+    {
+      $set: {
+        tagCounts,
+        lastFocus: scorecard.focusForNext || scorecard.nextAttemptFocus,
+        strengths: [...new Set([...(profile?.strengths || []), ...strengths])].slice(-5),
+        rollingAverages: {
+          structure: average('structureScore'),
+          content: average('contentScore'),
+          delivery: average('deliveryScore'),
+          sampleCount: recentAttempts.length,
+        },
+      },
+    },
+    { upsert: true, returnDocument: 'after' },
+  );
 }
 
 export async function createAttempt(request, response, next) {
@@ -234,6 +288,7 @@ export async function analyzeAttempt(request, response, next) {
           transcript: 1,
           metrics: 1,
           scorecard: 1,
+          geminiUsage: 1,
           analyzedAt: 1,
         },
       },
@@ -246,7 +301,15 @@ export async function analyzeAttempt(request, response, next) {
     }
 
     try {
-      const { transcript, metrics, scorecard } = await analyzeAttemptVideo(claimedAttempt);
+      const historyBlock = await buildCoachingHistory({
+        userId: request.user._id,
+        track: claimedAttempt.track,
+        currentAttempt: claimedAttempt,
+      });
+      const { transcript, metrics, scorecard, geminiUsage } = await analyzeAttemptVideo(
+        claimedAttempt,
+        historyBlock,
+      );
       const analyzedAttempt = await Attempt.findOneAndUpdate(
         { ...attemptFilter, status: 'analyzing' },
         {
@@ -255,12 +318,18 @@ export async function analyzeAttempt(request, response, next) {
             transcript,
             metrics,
             scorecard,
+            geminiUsage,
             analysisError: null,
             analyzedAt: new Date(),
           },
         },
         { returnDocument: 'after' },
       );
+      await updateCoachingProfile({
+        userId: request.user._id,
+        track: claimedAttempt.track,
+        scorecard,
+      });
 
       return response.status(200).json({
         attempt: toAttemptResponse(analyzedAttempt),

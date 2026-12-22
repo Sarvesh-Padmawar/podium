@@ -41,7 +41,7 @@ async function downloadVideo(url) {
   return Buffer.concat(chunks, totalBytes);
 }
 
-export async function analyzeAttemptVideo(attempt) {
+export async function analyzeAttemptVideo(attempt, historyBlock) {
   const { url } = createPrivateVideoUrl(attempt.cloudinaryPublicId, attempt.mimeType);
   const videoBuffer = await downloadVideo(url);
 
@@ -50,5 +50,6 @@ export async function analyzeAttemptVideo(attempt) {
     mimeType: attempt.mimeType,
     topic: attempt.topicText,
     notes: attempt.notes,
+    historyBlock,
   });
 }
