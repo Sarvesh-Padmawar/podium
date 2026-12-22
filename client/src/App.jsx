@@ -6,6 +6,7 @@ import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Prep from './pages/Prep.jsx';
 import Practice from './pages/Practice.jsx';
+import Scorecard from './pages/Scorecard.jsx';
 
 function Home() {
   const { user, logout } = useAuth();
@@ -80,6 +81,14 @@ function App() {
         element={
           <ProtectedRoute>
             <Practice />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/attempts/:attemptId/scorecard"
+        element={
+          <ProtectedRoute>
+            <Scorecard />
           </ProtectedRoute>
         }
       />

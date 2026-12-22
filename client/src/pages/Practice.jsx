@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
@@ -106,6 +106,7 @@ function uploadRecordingToCloudinary(signature, blob, onProgress) {
 
 export default function Practice() {
   const { token } = useAuth();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const track = searchParams.get('track') || 'placement_hr';
   const [tracks, setTracks] = useState([]);
@@ -137,7 +138,6 @@ export default function Practice() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState('');
   const [pendingUpload, setPendingUpload] = useState(null);
-  const [createdAttempt, setCreatedAttempt] = useState(null);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const recorderRef = useRef(null);
@@ -622,9 +622,9 @@ export default function Practice() {
         'The video uploaded, but its attempt could not be saved. Retry to finish saving it.',
       );
 
-      setCreatedAttempt(result.attempt);
       setUploadStatus('success');
       finishSession();
+      navigate(`/attempts/${result.attempt.id}/scorecard`);
     } catch (requestError) {
       setUploadStatus('error');
       setUploadError(requestError.message || 'The recording could not be saved. Please retry.');
@@ -1034,11 +1034,6 @@ export default function Practice() {
                 <p className="mt-2 text-slate-300">
                   Your selected recording was uploaded securely and your attempt was saved.
                 </p>
-                {createdAttempt && (
-                  <p className="mt-2 text-sm text-slate-400">
-                    Status: {createdAttempt.status} · Date: {createdAttempt.istDate}
-                  </p>
-                )}
                 <Link
                   className="mt-5 inline-flex w-full justify-center rounded-lg border border-slate-500 px-4 py-3 font-semibold hover:bg-slate-800"
                   to="/prep"

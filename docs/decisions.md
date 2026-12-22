@@ -97,3 +97,27 @@ Decision: Derive attempt ownership and IST date on the server, resolve topic tex
 Reason: Server-derived identity and topic data prevent client-side attribution changes, while the unique asset ID makes the post-upload save retry safe.
 
 Alternative rejected: Trusting client-supplied user/topic text or storing duplicate Attempt records when a successful response is lost.
+
+## 13. Gemini attempt analysis and structured scorecards
+
+Decision: Use the official Gemini Interactions API with the stable `gemini-helium` model. Upload the downloaded attempt through Gemini's Files API once, wait for the file to become active, reference it for both transcript and scorecard calls, request JSON Schema-constrained output, and delete the temporary Gemini file afterward. Keep the provider behind `services/llm/geminiProvider.js`.
+
+Reason: The same short video is needed for speech transcription and visual body-language feedback. The current Gemini video guidance recommends the Files API when reusing one video across prompts. Zod validation remains local even with model-side structured output, and `store: false` avoids retaining the interactions.
+
+Alternative rejected: Sending base64 inline data in each prompt, which repeats the video payload and is less suitable for reuse; tightly coupling analysis logic to a Gemini-only route, which would make future providers harder to add.
+
+## 14. Speech metrics derived from transcript timestamps
+
+Decision: Calculate word count, WPM, filler breakdown, active segment duration, and approximate pauses in server code. Count `you know` as one filler phrase; count the other configured fillers as standalone matches. Treat gaps of at least 0.5 seconds between segments as approximate pauses.
+
+Reason: These metrics should be consistent and testable rather than generated as subjective model estimates. WPM uses the union of segment durations so overlapping segments are not double-counted.
+
+Alternative rejected: Asking the LLM to estimate numerical metrics, which is not reproducible and can vary across calls. Transcript recognition and timestamp quality can still affect these derived estimates.
+
+## 15. Attempt analysis state and request limits
+
+Decision: Persist `uploaded`, `analyzing`, `analyzed`, and `failed` states. Claim work with an owner-scoped atomic update, allow retries after failure, recover an `analyzing` attempt if its start time is more than ten minutes old, and cap downloaded analysis videos at 100 MB. Limit each user to three analysis starts per fifteen minutes in the current server process.
+
+Reason: The atomic claim prevents concurrent duplicate model calls, while persisted failures let the owner see a useful error and retry. A stale claim can be recovered after a server interruption, and the download cap bounds per-request memory use for this short-recording phase.
+
+Alternative rejected: Relying on client-side button disabling, which cannot prevent parallel requests; adding Redis-based distributed quotas now, which would be more infrastructure than this phase needs. The in-memory limit resets on restart and is not shared across multiple server instances.

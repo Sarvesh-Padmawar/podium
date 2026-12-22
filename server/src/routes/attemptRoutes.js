@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import {
+  analyzeAttempt,
   createAttempt,
+  getAttempt,
   getAttemptVideoUrl,
 } from '../controllers/attemptsController.js';
 import { requireAuth } from '../middleware/requireAuth.js';
@@ -33,6 +35,18 @@ router.post(
   requireAuth,
   validateRequest(attemptBodySchema),
   createAttempt,
+);
+router.get(
+  '/:id',
+  requireAuth,
+  validateRequest(attemptParamsSchema, 'params'),
+  getAttempt,
+);
+router.post(
+  '/:id/analyze',
+  requireAuth,
+  validateRequest(attemptParamsSchema, 'params'),
+  analyzeAttempt,
 );
 router.get(
   '/:id/video-url',

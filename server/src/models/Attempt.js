@@ -59,9 +59,28 @@ const attemptSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['uploaded', 'analyzed'],
+      enum: ['uploaded', 'analyzing', 'analyzed', 'failed'],
       default: 'uploaded',
       required: true,
+    },
+    transcript: {
+      type: mongoose.Schema.Types.Mixed,
+    },
+    metrics: {
+      type: mongoose.Schema.Types.Mixed,
+    },
+    scorecard: {
+      type: mongoose.Schema.Types.Mixed,
+    },
+    analysisError: {
+      type: String,
+      maxlength: 500,
+    },
+    analysisStartedAt: {
+      type: Date,
+    },
+    analyzedAt: {
+      type: Date,
     },
     createdAt: {
       type: Date,
