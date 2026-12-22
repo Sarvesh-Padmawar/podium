@@ -45,6 +45,65 @@ function blobSize(blob) {
   return `${(blob.size / (1024 * 1024)).toFixed(2)} MB (${blob.size.toLocaleString()} bytes)`;
 }
 
+async function readApiResponse(response, fallbackMessage) {
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error(fallbackMessage);
+  }
+
+  if (!response.ok) {
+    throw new Error(payload.message || fallbackMessage);
+  }
+
+  return payload;
+}
+
+function uploadRecordingToCloudinary(signature, blob, onProgress) {
+  const formData = new FormData();
+  formData.append('file', blob, `recording.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`);
+  formData.append('api_key', signature.apiKey);
+  formData.append('timestamp', signature.timestamp);
+  formData.append('signature', signature.signature);
+  formData.append('asset_folder', signature.folder);
+  formData.append('public_id', signature.publicId);
+  formData.append('type', signature.type);
+
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open(
+      'POST',
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloudName)}/video/upload`,
+    );
+    request.upload.addEventListener('progress', (event) => {
+      if (event.lengthComputable) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    });
+    request.addEventListener('error', () => {
+      reject(new Error('The upload connection failed. Check your connection and retry.'));
+    });
+    request.addEventListener('load', () => {
+      let payload;
+      try {
+        payload = JSON.parse(request.responseText);
+      } catch {
+        reject(new Error('Cloudinary returned an unreadable upload response.'));
+        return;
+      }
+
+      if (request.status < 200 || request.status >= 300) {
+        reject(new Error(payload.error?.message || 'Cloudinary could not upload this recording.'));
+        return;
+      }
+
+      resolve(payload);
+    });
+    request.send(formData);
+  });
+}
+
 export default function Practice() {
   const { token } = useAuth();
   const [searchParams] = useSearchParams();
@@ -73,6 +132,12 @@ export default function Practice() {
   const [recordingProgress, setRecordingProgress] = useState(0);
   const [take1, setTake1] = useState(null);
   const [take2, setTake2] = useState(null);
+  const [selectedTakeNumber, setSelectedTakeNumber] = useState(1);
+  const [uploadStatus, setUploadStatus] = useState('idle');
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadError, setUploadError] = useState('');
+  const [pendingUpload, setPendingUpload] = useState(null);
+  const [createdAttempt, setCreatedAttempt] = useState(null);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const recorderRef = useRef(null);
@@ -84,6 +149,7 @@ export default function Practice() {
   const recordingPausedRef = useRef(false);
   const objectUrlsRef = useRef([]);
   const mountedRef = useRef(true);
+  const uploadInProgressRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -391,11 +457,15 @@ export default function Practice() {
         });
         const url = URL.createObjectURL(blob);
         objectUrlsRef.current.push(url);
-        const take = { blob, url };
         const remainingMs = recordingPausedRef.current
           ? recordingRemainingRef.current
           : Math.max(0, recordingDeadlineRef.current - performance.now());
         const durationMs = recordingDurationRef.current;
+        const speakingDurationSec = Math.max(
+          1,
+          Math.round((durationMs - remainingMs) / 1000),
+        );
+        const take = { blob, url, speakingDurationSec };
         setRemainingSeconds(Math.ceil(remainingMs / 1000));
         setRecordingProgress(
           durationMs > 0
@@ -462,6 +532,107 @@ export default function Practice() {
     }
   }
 
+  async function continueWithSelectedTake() {
+    if (uploadInProgressRef.current) {
+      return;
+    }
+
+    const selectedTake = selectedTakeNumber === 2 ? take2 : take1;
+    if (!selectedTake) {
+      setUploadError('Choose a recording before continuing.');
+      return;
+    }
+
+    uploadInProgressRef.current = true;
+    setUploadError('');
+    setUploadProgress(0);
+
+    try {
+      let uploadedAsset = pendingUpload;
+      if (!uploadedAsset) {
+        setUploadStatus('signing');
+        const signatureResponse = await fetch(`${apiBaseUrl}/api/v1/uploads/sign`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({}),
+        });
+        const signature = await readApiResponse(
+          signatureResponse,
+          'Unable to prepare a secure upload. Please retry.',
+        );
+
+        setUploadStatus('uploading');
+        const uploadResponse = await uploadRecordingToCloudinary(
+          signature,
+          selectedTake.blob,
+          setUploadProgress,
+        );
+        const unexpectedDetails = [];
+        if (uploadResponse.public_id !== signature.publicId) {
+          unexpectedDetails.push('public ID');
+        }
+        if (uploadResponse.type !== 'authenticated') {
+          unexpectedDetails.push('private delivery type');
+        }
+        if (uploadResponse.resource_type !== 'video') {
+          unexpectedDetails.push('video resource type');
+        }
+        if (!Number.isInteger(uploadResponse.bytes) || uploadResponse.bytes < 1) {
+          unexpectedDetails.push('file size');
+        }
+        if (unexpectedDetails.length > 0) {
+          throw new Error(
+            `Cloudinary accepted the upload but returned unexpected ${unexpectedDetails.join(', ')}. Check the asset in Cloudinary before retrying; it may already have uploaded.`,
+          );
+        }
+
+        uploadedAsset = {
+          takeNumber: selectedTakeNumber,
+          cloudinaryPublicId: uploadResponse.public_id,
+          bytes: uploadResponse.bytes,
+          mimeType: selectedTake.blob.type,
+          speakingDurationSec: selectedTake.speakingDurationSec,
+        };
+        setPendingUpload(uploadedAsset);
+      }
+
+      setUploadStatus('creating');
+      const attemptResponse = await fetch(`${apiBaseUrl}/api/v1/attempts`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          track,
+          takeNumber: uploadedAsset.takeNumber,
+          topicId: topic.id,
+          notes,
+          speakingDurationSec: uploadedAsset.speakingDurationSec,
+          cloudinaryPublicId: uploadedAsset.cloudinaryPublicId,
+          bytes: uploadedAsset.bytes,
+          mimeType: uploadedAsset.mimeType,
+        }),
+      });
+      const result = await readApiResponse(
+        attemptResponse,
+        'The video uploaded, but its attempt could not be saved. Retry to finish saving it.',
+      );
+
+      setCreatedAttempt(result.attempt);
+      setUploadStatus('success');
+      finishSession();
+    } catch (requestError) {
+      setUploadStatus('error');
+      setUploadError(requestError.message || 'The recording could not be saved. Please retry.');
+    } finally {
+      uploadInProgressRef.current = false;
+    }
+  }
+
   function finishSession() {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((mediaTrack) => mediaTrack.stop());
@@ -476,6 +647,7 @@ export default function Practice() {
 
   const trackLabel = tracks.find((item) => item.id === track)?.label || track.replace(/_/g, ' ');
   const activeStageIndex = stages.indexOf(stage);
+  const isUploadingAttempt = ['signing', 'uploading', 'creating'].includes(uploadStatus);
 
   return (
     <main className="min-h-screen bg-slate-950 px-4 py-6 text-white sm:px-6">
@@ -780,22 +952,77 @@ export default function Practice() {
                     </div>
                   )}
                 </div>
+                <fieldset className="mt-5 space-y-2">
+                  <legend className="font-semibold">Choose which take to submit</legend>
+                  <label className="flex items-center gap-2 text-slate-200">
+                    <input
+                      type="radio"
+                      name="selected-take"
+                      checked={selectedTakeNumber === 1}
+                      disabled={isUploadingAttempt || Boolean(pendingUpload)}
+                      onChange={() => setSelectedTakeNumber(1)}
+                    />
+                    Take 1
+                  </label>
+                  {take2 && (
+                    <label className="flex items-center gap-2 text-slate-200">
+                      <input
+                        type="radio"
+                        name="selected-take"
+                        checked={selectedTakeNumber === 2}
+                        disabled={isUploadingAttempt || Boolean(pendingUpload)}
+                        onChange={() => setSelectedTakeNumber(2)}
+                      />
+                      Take 2
+                    </label>
+                  )}
+                </fieldset>
+                {uploadStatus === 'signing' && (
+                  <p className="mt-4 text-sm text-slate-300">Preparing your secure upload...</p>
+                )}
+                {uploadStatus === 'uploading' && (
+                  <div className="mt-4">
+                    <p className="text-sm text-slate-300">Uploading video: {uploadProgress}%</p>
+                    <progress
+                      className="mt-2 w-full accent-indigo-500"
+                      max="100"
+                      value={uploadProgress}
+                    />
+                  </div>
+                )}
+                {uploadStatus === 'creating' && (
+                  <p className="mt-4 text-sm text-slate-300">Saving your attempt...</p>
+                )}
+                {uploadError && (
+                  <p className="mt-4 text-sm text-red-300" role="alert">
+                    {uploadError}{' '}
+                    {pendingUpload
+                      ? 'The video is already uploaded; retry will only save the attempt.'
+                      : 'You can retry the upload.'}
+                  </p>
+                )}
                 <div className="mt-6 grid gap-3 sm:grid-cols-2">
                   {!take2 && (
                     <button
                       className="rounded-lg border border-slate-500 px-4 py-3 font-semibold hover:bg-slate-800"
                       type="button"
                       onClick={() => setStage('speaking')}
+                      disabled={isUploadingAttempt || Boolean(pendingUpload)}
                     >
                       Take 2
                     </button>
                   )}
                   <button
-                    className="rounded-lg bg-indigo-600 px-4 py-3 font-semibold hover:bg-indigo-500"
+                    className="rounded-lg bg-indigo-600 px-4 py-3 font-semibold hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                     type="button"
-                    onClick={finishSession}
+                    onClick={continueWithSelectedTake}
+                    disabled={isUploadingAttempt}
                   >
-                    Continue
+                    {uploadStatus === 'signing' && 'Preparing upload...'}
+                    {uploadStatus === 'uploading' && `Uploading ${uploadProgress}%`}
+                    {uploadStatus === 'creating' && 'Saving attempt...'}
+                    {uploadStatus === 'error' && (pendingUpload ? 'Retry save' : 'Retry upload')}
+                    {!['signing', 'uploading', 'creating', 'error'].includes(uploadStatus) && 'Continue'}
                   </button>
                 </div>
               </section>
@@ -805,8 +1032,13 @@ export default function Practice() {
               <section className="rounded-xl border border-slate-700 bg-slate-900 p-5">
                 <h2 className="text-xl font-semibold">Practice complete</h2>
                 <p className="mt-2 text-slate-300">
-                  Your recordings and camera access have been cleared. Nothing was uploaded.
+                  Your selected recording was uploaded securely and your attempt was saved.
                 </p>
+                {createdAttempt && (
+                  <p className="mt-2 text-sm text-slate-400">
+                    Status: {createdAttempt.status} · Date: {createdAttempt.istDate}
+                  </p>
+                )}
                 <Link
                   className="mt-5 inline-flex w-full justify-center rounded-lg border border-slate-500 px-4 py-3 font-semibold hover:bg-slate-800"
                   to="/prep"

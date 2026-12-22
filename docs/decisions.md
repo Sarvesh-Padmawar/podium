@@ -73,3 +73,27 @@ Decision: Let the user pause/resume a take or finish early and review it. Anchor
 Reason: Starting the clock when capture actually begins keeps its elapsed progress aligned with the recorded clip. Pausing the clock with capture makes the selected speaking duration represent active speaking time.
 
 Alternative rejected: Letting a paused recording consume its remaining time, which would stop the take while the user is not recording.
+
+## 10. Signed Cloudinary uploads
+
+Decision: Sign only server-chosen Cloudinary parameters with Node's built-in crypto. Use the `asset_folder` upload parameter for `podium/<userId>` and a random public ID beneath the same prefix, with an authenticated delivery type; the API key and secret come from server environment variables.
+
+Reason: The upload signature does not require the Cloudinary SDK, and `asset_folder` works with Cloudinary's dynamic folder mode without having the legacy `folder` parameter prepend the folder a second time to the public ID. Keeping upload choices on the server prevents clients from requesting another user's namespace.
+
+Alternative rejected: Using the deprecated `folder` parameter (which only applies to legacy fixed-folder environments), accepting client-selected folders, public IDs, or delivery types, or adding an SDK solely for the upload signature.
+
+## 11. Expiring private video URLs
+
+Decision: Use the official Cloudinary Node.js SDK's `private_download_url` helper for owner-authorized video links, with the authenticated type and a five-minute expiry. Keep Node crypto for upload signatures.
+
+Reason: The SDK correctly signs Cloudinary's expiring private-download request, including the authenticated type and expiration. These links are bearer URLs and should not be logged or persisted.
+
+Alternative rejected: Hand-building the private-download signature, which duplicates Cloudinary's canonicalization rules, and ordinary authenticated CDN signatures, which do not themselves expire.
+
+## 12. Attempt creation and retry behavior
+
+Decision: Derive attempt ownership and IST date on the server, resolve topic text from MongoDB, enforce a per-user Cloudinary public-ID prefix, and uniquely index the Cloudinary public ID so retrying attempt creation does not create duplicates. Persist which take was submitted.
+
+Reason: Server-derived identity and topic data prevent client-side attribution changes, while the unique asset ID makes the post-upload save retry safe.
+
+Alternative rejected: Trusting client-supplied user/topic text or storing duplicate Attempt records when a successful response is lost.

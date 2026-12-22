@@ -3,6 +3,8 @@ import cors from 'cors';
 import authRoutes from './routes/authRoutes.js';
 import healthRoutes from './routes/healthRoutes.js';
 import topicRoutes from './routes/topicRoutes.js';
+import attemptRoutes from './routes/attemptRoutes.js';
+import uploadRoutes from './routes/uploadRoutes.js';
 import {
   errorHandler,
   notFoundHandler,
@@ -20,6 +22,8 @@ app.use(express.json());
 app.use('/api/v1', healthRoutes);
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/topics', topicRoutes);
+app.use('/api/v1/uploads', uploadRoutes);
+app.use('/api/v1/attempts', attemptRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
