@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import {
+  getShuffleTopic,
   getTodayTopic,
   getTracks,
 } from '../controllers/topicController.js';
@@ -16,9 +17,32 @@ const todayQuerySchema = z
   })
   .strict();
 
+const excludeIdsSchema = z.preprocess(
+  (value) => {
+    if (typeof value === 'string') {
+      return value.split(',').filter(Boolean);
+    }
+    return value;
+  },
+  z.array(z.string().regex(/^[a-f\d]{24}$/i, 'Invalid topic id')).optional(),
+);
+
+const shuffleQuerySchema = z
+  .object({
+    track: z.enum(['placement_hr', 'tech_60s', 'abstract', 'research']),
+    excludeIds: excludeIdsSchema,
+  })
+  .strict();
+
 const emptyBodySchema = z.object({}).strict();
 const router = Router();
 
+router.get(
+  '/shuffle',
+  requireAuth,
+  validateRequest(shuffleQuerySchema, 'query'),
+  getShuffleTopic,
+);
 router.get(
   '/today',
   requireAuth,

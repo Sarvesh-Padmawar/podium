@@ -12,6 +12,7 @@ function toAttemptResponse(attempt) {
   return {
     id: attempt.id,
     track: attempt.track,
+    topicSource: attempt.topicSource,
     takeNumber: attempt.takeNumber,
     topicId: attempt.topicId,
     topicText: attempt.topicText,
@@ -87,6 +88,7 @@ export async function updateCoachingProfile({ userId, track, scorecard }) {
 export async function createAttempt(request, response, next) {
   const {
     track,
+    topicSource,
     takeNumber,
     topicId,
     notes,
@@ -126,6 +128,7 @@ export async function createAttempt(request, response, next) {
     const attempt = await Attempt.create({
       user: request.user._id,
       track,
+      topicSource,
       takeNumber,
       topicId: topic._id,
       topicText: topic.text,

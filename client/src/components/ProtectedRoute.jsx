@@ -1,17 +1,23 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import Spinner from './Spinner.jsx';
+import Alert from './Alert.jsx';
 
 export default function ProtectedRoute({ children }) {
   const { user, loading, error } = useAuth();
 
   if (loading) {
-    return <main className="p-8 text-center text-slate-600">Checking session...</main>;
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-bg p-6">
+        <Spinner label="Checking session" />
+      </main>
+    );
   }
 
   if (error) {
     return (
-      <main className="p-8 text-center text-red-700" role="alert">
-        {error}
+      <main className="flex min-h-screen items-center justify-center bg-bg p-6">
+        <Alert title="Session unavailable" className="w-full max-w-md">{error}</Alert>
       </main>
     );
   }

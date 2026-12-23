@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import Card from '../components/Card.jsx';
+import Button from '../components/Button.jsx';
+import Badge from '../components/Badge.jsx';
+import Alert from '../components/Alert.jsx';
+import Spinner from '../components/Spinner.jsx';
+import PageHeader from '../components/PageHeader.jsx';
+import EmptyState from '../components/EmptyState.jsx';
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 
@@ -26,13 +33,13 @@ function formatTimestamp(seconds) {
 
 function Score({ label, result }) {
   return (
-    <section className="rounded-lg border border-slate-700 p-4">
+    <Card className="p-5">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="font-semibold">{label}</h3>
-        <p className="text-xl font-bold">{result.score}/10</p>
+        <h3 className="text-sm font-semibold text-text-muted">{label}</h3>
+        <p className="text-3xl font-bold text-accent-hover">{result.score}<span className="text-base font-medium text-text-subtle">/10</span></p>
       </div>
-      <p className="mt-2 text-sm text-slate-300">{result.feedback}</p>
-    </section>
+      <p className="mt-3 text-sm leading-6 text-text-muted">{result.feedback}</p>
+    </Card>
   );
 }
 
@@ -163,108 +170,159 @@ export default function Scorecard() {
   const scorecard = attempt?.scorecard;
 
   return (
-    <main className="min-h-screen bg-slate-950 p-4 text-white sm:p-8">
-      <div className="mx-auto max-w-3xl">
-        <Link className="text-sm text-indigo-300 hover:text-indigo-200" to="/prep">
-          Back to daily prep
-        </Link>
-        <h1 className="mt-4 text-2xl font-bold">Your scorecard</h1>
+    <main className="min-h-[calc(100vh-4rem)] px-4 py-8 sm:px-6 sm:py-10">
+      <div className="mx-auto max-w-4xl">
+        <PageHeader
+          eyebrow="Attempt review"
+          title="Your scorecard"
+          back={
+            <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-hover hover:text-accent" to="/prep">
+              ← Back to daily prep
+            </Link>
+          }
+        />
 
         {(loading || analyzing || attempt?.status === 'analyzing') && (
-          <section className="mt-6 rounded-lg border border-slate-700 p-5" aria-live="polite">
-            <p className="font-semibold">Analyzing your attempt...</p>
-            <p className="mt-2 text-sm text-slate-300">
+          <Card className="p-6" >
+            <Spinner size="lg" label="Analyzing your attempt" />
+            <p className="mt-3 text-sm text-text-muted">
               We are transcribing your recording and preparing feedback.
             </p>
-          </section>
+          </Card>
         )}
 
         {error && (
-          <section className="mt-6 rounded-lg border border-red-800 p-5">
-            <p className="text-red-300" role="alert">{error}</p>
-            {attempt && attempt.status !== 'analyzing' && (
-              <button
-                className="mt-4 rounded-md bg-indigo-600 px-4 py-2 font-semibold hover:bg-indigo-500 disabled:opacity-60"
-                type="button"
-                disabled={analyzing}
-                onClick={() => runAnalysis()}
-              >
-                {analyzing ? 'Retrying...' : 'Retry analysis'}
-              </button>
-            )}
-          </section>
+          <Alert
+            className="mt-6"
+            title="Analysis unavailable"
+            action={
+              attempt && attempt.status !== 'analyzing' ? (
+                <Button loading={analyzing} onClick={() => runAnalysis()}>
+                  {analyzing ? 'Retrying' : 'Retry analysis'}
+                </Button>
+              ) : null
+            }
+          >
+            {error}
+          </Alert>
         )}
 
         {attempt?.status === 'analyzed' && metrics && scorecard && (
           <div className="mt-6 space-y-6">
-            <section className="rounded-lg border border-slate-700 p-5">
-              <h2 className="text-lg font-semibold">Speech metrics</h2>
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <p><span className="block text-sm text-slate-400">WPM</span><strong>{metrics.wpm}</strong></p>
-                <p><span className="block text-sm text-slate-400">Words</span><strong>{metrics.wordCount}</strong></p>
-                <p><span className="block text-sm text-slate-400">Fillers</span><strong>{metrics.fillerWordCount}</strong></p>
-                <p><span className="block text-sm text-slate-400">Pauses</span><strong>{metrics.pauseCount}</strong></p>
+            <Card className="p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold">Speech metrics</h2>
+                <Badge tone="accent">This attempt</Badge>
               </div>
-              <p className="mt-3 text-sm text-slate-300">
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  ['WPM', metrics.wpm],
+                  ['Words', metrics.wordCount],
+                  ['Fillers', metrics.fillerWordCount],
+                  ['Pauses', metrics.pauseCount],
+                ].map(([label, value]) => (
+                  <div className="rounded-lg border border-border bg-bg p-4" key={label}>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-text-subtle">{label}</p>
+                    <p className="mt-2 text-2xl font-bold text-text">{value}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-4 text-sm text-text-muted">
                 {Object.entries(metrics.fillerBreakdown)
                   .filter(([, count]) => count > 0)
                   .map(([filler, count]) => `${filler}: ${count}`)
                   .join(' · ') || 'No tracked fillers detected'}
               </p>
+            </Card>
+
+            <section>
+              <h2 className="mb-3 text-lg font-semibold">Scores</h2>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Score label="Structure" result={scorecard.structureScore} />
+                <Score label="Content" result={scorecard.contentScore} />
+                <Score label="Delivery" result={scorecard.deliveryScore} />
+              </div>
             </section>
 
-            <section className="space-y-3">
-              <h2 className="text-lg font-semibold">Scores</h2>
-              <Score label="Structure" result={scorecard.structureScore} />
-              <Score label="Content" result={scorecard.contentScore} />
-              <Score label="Delivery" result={scorecard.deliveryScore} />
-            </section>
-
-            <section className="rounded-lg border border-slate-700 p-5">
-              <h2 className="text-lg font-semibold">Three moments to improve</h2>
-              <ol className="mt-3 space-y-4">
+            <Card className="p-5 sm:p-6">
+              <h2 className="text-lg font-semibold">Mistakes timeline</h2>
+              <ol className="mt-5 space-y-0">
                 {scorecard.mistakes.map((mistake, index) => (
-                  <li className="border-t border-slate-800 pt-3" key={`${mistake.timestampSeconds}-${index}`}>
-                    <p className="font-semibold text-indigo-300">
-                      {formatTimestamp(mistake.timestampSeconds)} · {mistake.mistake}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-300">
-                      Try: {mistake.improvedRewrite}
-                    </p>
+                  <li className="grid grid-cols-[52px_1fr] gap-3 pb-5 last:pb-0" key={`${mistake.timestampSeconds}-${index}`}>
+                    <time className="pt-1 text-sm font-bold tabular-nums text-accent-hover">{formatTimestamp(mistake.timestampSeconds)}</time>
+                    <div className="relative border-l border-border pl-5">
+                      <span className="absolute -left-1.5 top-1 h-3 w-3 rounded-full border-2 border-bg bg-accent" aria-hidden="true" />
+                      <p className="font-semibold">{mistake.explanation}</p>
+                      <p className="mt-2 text-sm leading-6 text-text-muted">
+                        Try: {mistake.improvedRewrite}
+                      </p>
+                    </div>
                   </li>
                 ))}
               </ol>
-            </section>
+            </Card>
 
-            <section className="rounded-lg border border-slate-700 p-5">
-              <h2 className="text-lg font-semibold">Focus for tomorrow</h2>
-              <p className="mt-2 text-slate-200">{scorecard.nextAttemptFocus}</p>
-            </section>
+            <Card className="border-accent/40 bg-accent-soft p-5 sm:p-6">
+              <div className="flex items-center gap-2">
+                <Badge tone="accent">Focus for next time</Badge>
+              </div>
+              <p className="mt-4 text-lg font-semibold leading-7 text-text">{scorecard.focusForNext || scorecard.nextAttemptFocus}</p>
+            </Card>
 
-            <section className="rounded-lg border border-slate-700 p-5">
+            <Card className="p-5 sm:p-6">
+              <h2 className="text-lg font-semibold">Progress vs previous attempt</h2>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border border-border bg-bg p-4">
+                  <p className="text-xs text-text-subtle">Previous focus</p>
+                  <p className={`mt-2 font-semibold ${scorecard.previousFocusFollowed === true ? 'text-success' : scorecard.previousFocusFollowed === false ? 'text-warning' : 'text-text-muted'}`}>
+                    {scorecard.previousFocusFollowed === true ? '↑ Followed' : scorecard.previousFocusFollowed === false ? '↓ Not followed' : '— No previous baseline'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-bg p-4">
+                  <p className="text-xs text-text-subtle">Regressions</p>
+                  <p className={`mt-2 font-semibold ${scorecard.regressions?.length ? 'text-warning' : 'text-success'}`}>
+                    {scorecard.regressions?.length ? `↓ ${scorecard.regressions.length} noted` : 'No regressions'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-bg p-4">
+                  <p className="text-xs text-text-subtle">Recurring issues</p>
+                  <p className={`mt-2 font-semibold ${scorecard.recurringIssues?.length ? 'text-warning' : 'text-success'}`}>
+                    {scorecard.recurringIssues?.length ? `↓ ${scorecard.recurringIssues.length} recurring` : 'None recurring'}
+                  </p>
+                </div>
+              </div>
+            </Card>
+
+            <Card className="p-5 sm:p-6">
               <h2 className="text-lg font-semibold">What to improve</h2>
-              <ul className="mt-3 list-inside list-disc space-y-1 text-slate-300">
+              <ul className="mt-3 space-y-2 text-sm text-text-muted">
                 {scorecard.improvements.map((improvement) => (
-                  <li key={improvement}>{improvement}</li>
+                  <li className="flex gap-3" key={improvement}><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />{improvement}</li>
                 ))}
               </ul>
               <h3 className="mt-5 font-semibold">Body language</h3>
-              <ul className="mt-2 list-inside list-disc space-y-1 text-slate-300">
-                {scorecard.bodyLanguageNotes.map((note) => <li key={note}>{note}</li>)}
+              <ul className="mt-2 space-y-2 text-sm text-text-muted">
+                {scorecard.bodyLanguageNotes.map((note) => <li className="flex gap-3" key={note}><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />{note}</li>)}
               </ul>
               {scorecard.researchNotesUsed.length > 0 && (
                 <>
                   <h3 className="mt-5 font-semibold">Research notes used</h3>
-                  <ul className="mt-2 list-inside list-disc space-y-1 text-slate-300">
+                  <ul className="mt-2 space-y-2 text-sm text-text-muted">
                     {scorecard.researchNotesUsed.map(({ noteIndex, explanation }) => (
-                      <li key={`${noteIndex}-${explanation}`}>
+                      <li className="flex gap-3" key={`${noteIndex}-${explanation}`}>
+                        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
                         Note {noteIndex + 1}: {attempt.notes[noteIndex]} — {explanation}
                       </li>
                     ))}
                   </ul>
                 </>
               )}
-            </section>
+            </Card>
+          </div>
+        )}
+        {!loading && !error && attempt && !['analyzed', 'analyzing', 'failed'].includes(attempt.status) && (
+          <div className="mt-6">
+            <EmptyState title="No scorecard yet" description="This attempt has not produced a scorecard. It may still be waiting to be analyzed." />
           </div>
         )}
       </div>

@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import Card from '../components/Card.jsx';
+import Button from '../components/Button.jsx';
+import Select from '../components/Select.jsx';
+import Badge from '../components/Badge.jsx';
+import Alert from '../components/Alert.jsx';
+import Spinner from '../components/Spinner.jsx';
+import PageHeader from '../components/PageHeader.jsx';
+import EmptyState from '../components/EmptyState.jsx';
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 const researchDurations = [5, 6, 7, 8, 9, 10];
@@ -106,9 +114,15 @@ function uploadRecordingToCloudinary(signature, blob, onProgress) {
 
 export default function Practice() {
   const { token } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const track = searchParams.get('track') || 'placement_hr';
+  const topicSource = searchParams.get('topicSource') === 'shuffle' ? 'shuffle' : 'daily';
+  const selectedTopic = location.state?.track === track
+    && location.state?.topicSource === topicSource
+    ? location.state
+    : null;
   const [tracks, setTracks] = useState([]);
   const [topic, setTopic] = useState(null);
   const [date, setDate] = useState('');
@@ -159,31 +173,36 @@ export default function Practice() {
       setError('');
 
       try {
+        const topicPath = topicSource === 'shuffle' ? 'shuffle' : 'today';
         const [tracksResponse, topicResponse] = await Promise.all([
           fetch(`${apiBaseUrl}/api/v1/topics/tracks`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
-          fetch(
-            `${apiBaseUrl}/api/v1/topics/today?track=${encodeURIComponent(track)}`,
-            { headers: { Authorization: `Bearer ${token}` } },
-          ),
+          selectedTopic
+            ? Promise.resolve(null)
+            : fetch(
+              `${apiBaseUrl}/api/v1/topics/${topicPath}?track=${encodeURIComponent(track)}`,
+              { headers: { Authorization: `Bearer ${token}` } },
+            ),
         ]);
-        const [tracksPayload, topicPayload] = await Promise.all([
-          tracksResponse.json(),
-          topicResponse.json(),
-        ]);
+        const tracksPayload = await tracksResponse.json();
+        const topicPayload = selectedTopic
+          || await topicResponse.json();
 
         if (!tracksResponse.ok) {
           throw new Error(tracksPayload.message || 'Unable to load tracks.');
         }
-        if (!topicResponse.ok) {
-          throw new Error(topicPayload.message || 'Unable to load today’s topic.');
+        if (topicResponse && !topicResponse.ok) {
+          throw new Error(
+            topicPayload.message
+              || `Unable to load ${topicSource === 'daily' ? 'today’s' : 'shuffle'} topic.`,
+          );
         }
 
         if (active) {
           setTracks(tracksPayload.tracks);
           setTopic(topicPayload.topic);
-          setDate(topicPayload.date);
+          setDate(topicPayload.date || '');
         }
       } catch (requestError) {
         if (active) {
@@ -201,7 +220,7 @@ export default function Practice() {
     return () => {
       active = false;
     };
-  }, [token, track]);
+  }, [location.state, selectedTopic, token, topicSource, track]);
 
   useEffect(() => {
     if (stage !== 'research') {
@@ -608,6 +627,7 @@ export default function Practice() {
         },
         body: JSON.stringify({
           track,
+          topicSource,
           takeNumber: uploadedAsset.takeNumber,
           topicId: topic.id,
           notes,
@@ -650,71 +670,61 @@ export default function Practice() {
   const isUploadingAttempt = ['signing', 'uploading', 'creating'].includes(uploadStatus);
 
   return (
-    <main className="min-h-screen bg-slate-950 px-4 py-6 text-white sm:px-6">
-      <section className="mx-auto w-full max-w-2xl">
-        <Link className="text-sm font-medium text-indigo-300 hover:text-indigo-200" to="/prep">
-          ← Back to daily prep
-        </Link>
-
-        <header className="mt-5">
-          <p className="text-sm font-semibold uppercase tracking-widest text-indigo-300">
-            Practice session
-          </p>
-          <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Your daily speaking practice</h1>
-          <ol className="mt-5 grid grid-cols-5 gap-1 text-center text-xs text-slate-400 sm:gap-2 sm:text-sm">
+    <main className="min-h-[calc(100vh-4rem)] px-4 py-8 sm:px-6 sm:py-10">
+      <section className="mx-auto w-full max-w-3xl">
+        <PageHeader
+          eyebrow="Practice session"
+          title="Your daily speaking practice"
+          back={
+            <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-hover hover:text-accent" to="/prep">
+              ← Back to daily prep
+            </Link>
+          }
+        />
+        <ol className="mb-6 grid grid-cols-5 gap-1 text-center text-xs sm:gap-2 sm:text-sm" aria-label="Practice stages">
             {['Topic', 'Research', 'Speak', 'Review', 'Done'].map((label, index) => (
               <li
-                className={`rounded-md px-1 py-2 ${
+                className={`min-h-11 rounded-md px-1 py-3 ${
                   index <= activeStageIndex
-                    ? 'bg-indigo-600/30 font-semibold text-indigo-200'
-                    : 'bg-slate-900'
+                    ? 'border border-accent/30 bg-accent-soft font-semibold text-accent-hover'
+                    : 'border border-border bg-surface text-text-subtle'
                 }`}
                 key={label}
               >
                 {label}
               </li>
             ))}
-          </ol>
-        </header>
+        </ol>
 
-        {loading && <p className="mt-8 text-slate-300">Loading today’s topic...</p>}
-        {error && (
-          <p className="mt-8 rounded-lg border border-red-500/50 bg-red-950/40 p-4 text-red-200" role="alert">
-            {error}
-          </p>
-        )}
+        {loading && <Card className="p-6"><Spinner label="Loading today’s topic" /></Card>}
+        {error && <Alert className="mt-6" title="Could not load practice">{error}</Alert>}
+        {!loading && !error && !topic && <EmptyState title="No topic available" description="Choose another track or return to prep to try again." action={<Button variant="secondary" onClick={() => setStage('topic')}>Reset stage</Button>} />}
 
         {!loading && !error && topic && (
           <div className="mt-6 space-y-5">
             {stage === 'topic' && (
-              <section className="rounded-xl border border-slate-700 bg-slate-900 p-5">
-                <p className="text-sm text-indigo-200">
-                  {trackLabel} · IST date: {date}
-                </p>
-                <h2 className="mt-3 text-xl font-semibold leading-relaxed">{topic.text}</h2>
-                <p className="mt-4 text-sm text-slate-300">
+              <Card className="p-5 sm:p-6">
+                <Badge tone="accent">
+                  {topicSource === 'daily'
+                    ? `${trackLabel} · IST date: ${date}`
+                    : `${trackLabel} · Shuffle`}
+                </Badge>
+                <h2 className="mt-5 text-xl font-semibold leading-8">{topic.text}</h2>
+                <p className="mt-4 text-sm leading-6 text-text-muted">
                   You’ll have a short research window, then one timed recording. Your recording stays on this device.
                 </p>
-                <button
-                  className="mt-6 w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold hover:bg-indigo-500"
-                  type="button"
-                  onClick={() => setStage('research')}
-                >
-                  Begin research
-                </button>
-              </section>
+                <Button className="mt-6 w-full" onClick={() => setStage('research')}>Begin research</Button>
+              </Card>
             )}
 
             {stage === 'research' && (
-              <section className="rounded-xl border border-slate-700 bg-slate-900 p-5">
+              <Card className="p-5 sm:p-6">
                 <h2 className="text-xl font-semibold">Research and plan</h2>
-                <p className="mt-2 text-slate-300">{topic.text}</p>
-                <label className="mt-5 block text-sm font-semibold" htmlFor="research-duration">
-                  Research time
-                </label>
-                <select
-                  className="mt-2 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-3"
+                <p className="mt-2 text-text-muted">{topic.text}</p>
+                <Select
                   id="research-duration"
+                  label="Research time"
+                  className="mt-5"
                   value={researchMinutes}
                   onChange={(event) => setResearchMinutes(Number(event.target.value))}
                 >
@@ -723,8 +733,8 @@ export default function Practice() {
                       {minutes} minutes
                     </option>
                   ))}
-                </select>
-                <p className="mt-4 font-mono text-4xl font-bold tabular-nums" aria-live="polite">
+                </Select>
+                <p className="mt-5 rounded-lg border border-border bg-bg py-5 text-center font-mono text-4xl font-bold tabular-nums" aria-live="polite">
                   {formatTime(remainingSeconds)}
                 </p>
 
@@ -734,7 +744,7 @@ export default function Practice() {
                   </label>
                   <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                     <input
-                      className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-950 px-3 py-3"
+                      className="min-h-11 min-w-0 flex-1 rounded-md border border-border-strong bg-bg px-3.5 py-2.5"
                       id="scratch-note"
                       maxLength={noteCharacterLimit}
                       placeholder="One short point to remember"
@@ -744,27 +754,22 @@ export default function Practice() {
                         setNoteError('');
                       }}
                     />
-                    <button
-                      className="rounded-lg border border-slate-500 px-4 py-3 font-semibold hover:bg-slate-800"
-                      type="submit"
-                    >
-                      Add note
-                    </button>
+                    <Button variant="secondary" type="submit">Add note</Button>
                   </div>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1.5 text-xs text-text-subtle">
                     Maximum {noteCharacterLimit} characters per note.
                   </p>
-                  {noteError && <p className="mt-2 text-sm text-red-300" role="alert">{noteError}</p>}
+                  {noteError && <Alert className="mt-3" title="Check your note">{noteError}</Alert>}
                   {notes.length > 0 && (
                     <ul className="mt-4 space-y-2">
                       {notes.map((note, index) => (
                         <li
-                          className="flex items-start justify-between gap-3 rounded-lg bg-slate-800 px-3 py-2"
+                          className="flex items-start justify-between gap-3 rounded-lg border border-border bg-surface-raised px-3 py-2"
                           key={`${index}-${note}`}
                         >
                           <span className="break-words">{note}</span>
                           <button
-                            className="shrink-0 text-sm text-slate-300 underline"
+                            className="min-h-11 shrink-0 text-sm text-text-muted underline"
                             type="button"
                             onClick={() => removeNote(index)}
                           >
@@ -776,24 +781,18 @@ export default function Practice() {
                   )}
                 </form>
 
-                <button
-                  className="mt-6 w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold hover:bg-indigo-500"
-                  type="button"
-                  onClick={() => setStage('speaking')}
-                >
-                  Skip research
-                </button>
-              </section>
+                <Button className="mt-6 w-full" onClick={() => setStage('speaking')}>Skip research</Button>
+              </Card>
             )}
 
             {stage === 'speaking' && (
-              <section className="rounded-xl border border-slate-700 bg-slate-900 p-5">
+              <Card className="p-5 sm:p-6">
                 <h2 className="text-xl font-semibold">
                   {isRecording
                     ? `${take1 ? 'Take 2' : 'Take 1'} ${isPaused ? 'paused' : 'in progress'}`
                     : 'Get ready to speak'}
                 </h2>
-                <p className="mt-2 text-slate-300">
+                <p className="mt-2 text-text-muted">
                   {isPaused
                     ? 'Recording and timer are paused. Your camera preview remains live.'
                     : isRecording
@@ -812,31 +811,22 @@ export default function Practice() {
                 </div>
 
                 {cameraStatus === 'requesting' && (
-                  <p className="mt-3 text-sm text-slate-300" role="status">
+                  <p className="mt-3 text-sm text-text-muted" role="status">
                     Requesting camera and microphone access...
                   </p>
                 )}
                 {cameraError && (
-                  <div className="mt-3" role="alert">
-                    <p className="text-sm text-red-300">{cameraError}</p>
-                    <button
-                      className="mt-2 rounded-lg border border-slate-500 px-3 py-2 text-sm font-semibold hover:bg-slate-800"
-                      type="button"
-                      onClick={() => setCameraRetry((current) => current + 1)}
-                    >
-                      Retry camera
-                    </button>
-                  </div>
+                  <Alert className="mt-3" title="Camera unavailable" action={<Button variant="secondary" onClick={() => setCameraRetry((current) => current + 1)}>Retry camera</Button>}>
+                    {cameraError}
+                  </Alert>
                 )}
 
                 {!isRecording && !isStartingRecording && (
                   <>
-                    <label className="mt-5 block text-sm font-semibold" htmlFor="speaking-duration">
-                      Speaking time (maximum 5 minutes)
-                    </label>
-                    <select
-                      className="mt-2 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-3"
+                    <Select
                       id="speaking-duration"
+                      label="Speaking time (maximum 5 minutes)"
+                      className="mt-5"
                       value={speakingSeconds}
                       onChange={(event) => setSpeakingSeconds(Number(event.target.value))}
                     >
@@ -845,25 +835,20 @@ export default function Practice() {
                           {seconds < 120 ? `${seconds} seconds` : `${seconds / 60} minutes`}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     {take1 && (
-                      <p className="mt-2 text-sm text-slate-400">
+                      <p className="mt-2 text-sm text-text-subtle">
                         Keep the same duration for an easier comparison, or choose another.
                       </p>
                     )}
-                    <button
-                      className="mt-5 w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
-                      disabled={cameraStatus !== 'ready'}
-                      type="button"
-                      onClick={startRecording}
-                    >
+                    <Button className="mt-5 w-full" disabled={cameraStatus !== 'ready'} onClick={startRecording}>
                       Start recording
-                    </button>
+                    </Button>
                   </>
                 )}
 
                 {isStartingRecording && (
-                  <p className="mt-5 text-center text-slate-300" role="status">
+                  <p className="mt-5 text-center text-text-muted" role="status">
                     Starting recording...
                   </p>
                 )}
@@ -872,14 +857,14 @@ export default function Practice() {
                   <div className="mt-5">
                     <p
                       className={`text-center font-mono text-5xl font-bold tabular-nums ${
-                        !isPaused && remainingSeconds <= 10 ? 'text-amber-300' : ''
+                        !isPaused && remainingSeconds <= 10 ? 'text-warning' : ''
                       }`}
                       aria-live="off"
                     >
                       {formatTime(remainingSeconds)}
                     </p>
                     <div
-                      className="mt-4 h-3 overflow-hidden rounded-full bg-slate-700"
+                      className="mt-4 h-3 overflow-hidden rounded-full bg-border"
                       role="progressbar"
                       aria-label="Recording progress"
                       aria-valuemin={0}
@@ -887,55 +872,52 @@ export default function Practice() {
                       aria-valuenow={Math.round(recordingProgress)}
                     >
                       <div
-                        className="h-full rounded-full bg-indigo-400 transition-[width] duration-100"
+                        className="h-full rounded-full bg-accent-hover transition-[width] duration-100"
                         style={{ width: `${recordingProgress}%` }}
                       />
                     </div>
-                    <p className="mt-2 text-center text-sm text-slate-300">
+                    <p className="mt-2 text-center text-sm text-text-muted">
                       {formatTime(Math.max(0, speakingSeconds - remainingSeconds))} elapsed
                       {' / '}
                       {formatTime(speakingSeconds)}
                     </p>
                     {!isPaused && remainingSeconds <= 10 && (
-                      <p className="mt-2 text-center font-semibold text-amber-300">
+                      <p className="mt-2 text-center font-semibold text-warning">
                         Wrap up your final thought.
                       </p>
                     )}
-                    <p className="mt-3 text-center text-sm text-slate-300">
+                    <p className="mt-3 text-center text-sm text-text-muted">
                       {isPaused ? 'Paused · timer stopped' : 'Recording · 350 kbps target video bitrate'}
                     </p>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                      <button
-                        className="rounded-lg border border-slate-500 px-4 py-3 font-semibold hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                      <Button
+                        variant="secondary"
                         disabled={isFinishingRecording}
-                        type="button"
                         onClick={toggleRecordingPause}
                       >
                         {isPaused ? 'Resume recording' : 'Pause recording'}
-                      </button>
-                      <button
-                        className="rounded-lg bg-indigo-600 px-4 py-3 font-semibold hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                      </Button>
+                      <Button
                         disabled={isFinishingRecording}
-                        type="button"
                         onClick={finishRecording}
                       >
                         {isFinishingRecording ? 'Saving recording...' : 'Finish & review'}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
 
-                {mediaError && <p className="mt-3 text-sm text-red-300" role="alert">{mediaError}</p>}
-              </section>
+                {mediaError && <Alert className="mt-3" title="Recording error">{mediaError}</Alert>}
+              </Card>
             )}
 
             {stage === 'review' && take1 && (
-              <section className="rounded-xl border border-slate-700 bg-slate-900 p-5">
+              <Card className="p-5 sm:p-6">
                 <h2 className="text-xl font-semibold">Review your recording</h2>
                 {notes.length > 0 && (
                   <div className="mt-4">
                     <h3 className="font-semibold">Your research notes</h3>
-                    <ul className="mt-2 list-inside list-disc space-y-1 text-slate-300">
+                    <ul className="mt-2 list-inside list-disc space-y-1 text-text-muted">
                       {notes.map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}
                     </ul>
                   </div>
@@ -943,18 +925,18 @@ export default function Practice() {
                 <div className="mt-5 space-y-5">
                   <div>
                     <h3 className="font-semibold">Take 1 · {blobSize(take1.blob)}</h3>
-                    <video className="mt-2 w-full rounded-lg bg-black" controls playsInline src={take1.url} />
+                    <video className="mt-2 w-full rounded-lg border border-border bg-black" controls playsInline src={take1.url} />
                   </div>
                   {take2 && (
                     <div>
                       <h3 className="font-semibold">Take 2 · {blobSize(take2.blob)}</h3>
-                      <video className="mt-2 w-full rounded-lg bg-black" controls playsInline src={take2.url} />
+                      <video className="mt-2 w-full rounded-lg border border-border bg-black" controls playsInline src={take2.url} />
                     </div>
                   )}
                 </div>
                 <fieldset className="mt-5 space-y-2">
                   <legend className="font-semibold">Choose which take to submit</legend>
-                  <label className="flex items-center gap-2 text-slate-200">
+                  <label className="flex min-h-11 items-center gap-3 rounded-md border border-border px-3 text-text">
                     <input
                       type="radio"
                       name="selected-take"
@@ -965,7 +947,7 @@ export default function Practice() {
                     Take 1
                   </label>
                   {take2 && (
-                    <label className="flex items-center gap-2 text-slate-200">
+                    <label className="flex min-h-11 items-center gap-3 rounded-md border border-border px-3 text-text">
                       <input
                         type="radio"
                         name="selected-take"
@@ -978,43 +960,37 @@ export default function Practice() {
                   )}
                 </fieldset>
                 {uploadStatus === 'signing' && (
-                  <p className="mt-4 text-sm text-slate-300">Preparing your secure upload...</p>
+                  <div className="mt-4"><Spinner label="Preparing your secure upload" /></div>
                 )}
                 {uploadStatus === 'uploading' && (
                   <div className="mt-4">
-                    <p className="text-sm text-slate-300">Uploading video: {uploadProgress}%</p>
+                    <p className="text-sm text-text-muted">Uploading video: {uploadProgress}%</p>
                     <progress
-                      className="mt-2 w-full accent-indigo-500"
+                      className="mt-2 w-full accent-accent"
                       max="100"
                       value={uploadProgress}
                     />
                   </div>
                 )}
                 {uploadStatus === 'creating' && (
-                  <p className="mt-4 text-sm text-slate-300">Saving your attempt...</p>
+                  <div className="mt-4"><Spinner label="Saving your attempt" /></div>
                 )}
                 {uploadError && (
-                  <p className="mt-4 text-sm text-red-300" role="alert">
-                    {uploadError}{' '}
-                    {pendingUpload
-                      ? 'The video is already uploaded; retry will only save the attempt.'
-                      : 'You can retry the upload.'}
-                  </p>
+                  <Alert className="mt-4" title="Upload could not be completed">
+                    {uploadError} {pendingUpload ? 'The video is already uploaded; retry will only save the attempt.' : 'You can retry the upload.'}
+                  </Alert>
                 )}
                 <div className="mt-6 grid gap-3 sm:grid-cols-2">
                   {!take2 && (
-                    <button
-                      className="rounded-lg border border-slate-500 px-4 py-3 font-semibold hover:bg-slate-800"
-                      type="button"
+                    <Button
+                      variant="secondary"
                       onClick={() => setStage('speaking')}
                       disabled={isUploadingAttempt || Boolean(pendingUpload)}
                     >
                       Take 2
-                    </button>
+                    </Button>
                   )}
-                  <button
-                    className="rounded-lg bg-indigo-600 px-4 py-3 font-semibold hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
-                    type="button"
+                  <Button
                     onClick={continueWithSelectedTake}
                     disabled={isUploadingAttempt}
                   >
@@ -1023,24 +999,25 @@ export default function Practice() {
                     {uploadStatus === 'creating' && 'Saving attempt...'}
                     {uploadStatus === 'error' && (pendingUpload ? 'Retry save' : 'Retry upload')}
                     {!['signing', 'uploading', 'creating', 'error'].includes(uploadStatus) && 'Continue'}
-                  </button>
+                  </Button>
                 </div>
-              </section>
+              </Card>
             )}
 
             {stage === 'complete' && (
-              <section className="rounded-xl border border-slate-700 bg-slate-900 p-5">
-                <h2 className="text-xl font-semibold">Practice complete</h2>
-                <p className="mt-2 text-slate-300">
+              <Card className="p-5 sm:p-6">
+                <Badge tone="success">Practice complete</Badge>
+                <h2 className="mt-4 text-xl font-semibold">Recording saved</h2>
+                <p className="mt-2 text-text-muted">
                   Your selected recording was uploaded securely and your attempt was saved.
                 </p>
                 <Link
-                  className="mt-5 inline-flex w-full justify-center rounded-lg border border-slate-500 px-4 py-3 font-semibold hover:bg-slate-800"
+                  className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-border-strong bg-surface-raised px-4 py-2.5 font-semibold hover:bg-border"
                   to="/prep"
                 >
                   Back to daily prep
                 </Link>
-              </section>
+              </Card>
             )}
           </div>
         )}

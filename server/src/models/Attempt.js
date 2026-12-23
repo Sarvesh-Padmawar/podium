@@ -12,6 +12,12 @@ const attemptSchema = new mongoose.Schema(
       required: true,
       enum: ['placement_hr', 'tech_60s', 'abstract', 'research'],
     },
+    topicSource: {
+      type: String,
+      required: true,
+      enum: ['daily', 'shuffle'],
+      default: 'daily',
+    },
     takeNumber: {
       type: Number,
       required: true,
@@ -96,5 +102,6 @@ const attemptSchema = new mongoose.Schema(
 );
 
 attemptSchema.index({ cloudinaryPublicId: 1 }, { unique: true });
+attemptSchema.index({ user: 1, track: 1, topicId: 1, createdAt: -1 });
 
 export default mongoose.model('Attempt', attemptSchema);

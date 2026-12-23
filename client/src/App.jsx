@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
+import Navbar from './components/Navbar.jsx';
+import Card from './components/Card.jsx';
+import Button from './components/Button.jsx';
+import Alert from './components/Alert.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
@@ -22,38 +26,32 @@ function Home() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-white">
-      <section className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-8 text-center shadow-xl">
-        <p className="text-sm font-semibold uppercase tracking-widest text-indigo-300">
-          Podium
-        </p>
+    <main className="min-h-[calc(100vh-4rem)] px-4 py-10 sm:px-6">
+      <Card className="mx-auto w-full max-w-lg p-6 text-center sm:p-8">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent-hover">Podium</p>
         <h1 className="mt-3 text-3xl font-bold">You're signed in</h1>
-        <p className="mt-3 text-slate-300">
+        <p className="mt-3 text-text-muted">
           Your public handle is <strong className="text-white">@{user.handle}</strong>
         </p>
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="mt-2 text-sm text-text-subtle">
           Introvert mode: {user.introvertMode ? 'On' : 'Off'}
         </p>
-        <Link
-          className="mt-8 inline-block rounded-lg bg-indigo-600 px-4 py-2 font-semibold hover:bg-indigo-500"
-          to="/prep"
-        >
+        <Link className="mt-8 inline-flex min-h-11 w-full items-center justify-center rounded-md bg-accent px-4 py-2.5 font-semibold text-white hover:bg-accent-hover" to="/prep">
           Open daily prep
         </Link>
-        {error && (
-          <p className="mt-4 text-sm text-red-300" role="alert">
-            {error}
-          </p>
-        )}
-        <button
-          className="mt-8 rounded-lg border border-slate-600 px-4 py-2 font-semibold hover:bg-slate-800"
-          type="button"
-          onClick={handleLogout}
-        >
-          Log out
-        </button>
-      </section>
+        {error && <Alert className="mt-4 text-left" title="Could not log out">{error}</Alert>}
+        <Button className="mt-3 w-full" variant="secondary" onClick={handleLogout}>Log out</Button>
+      </Card>
     </main>
+  );
+}
+
+function ProtectedLayout({ children }) {
+  return (
+    <div className="min-h-screen bg-bg text-text">
+      <Navbar />
+      {children}
+    </div>
   );
 }
 
@@ -64,7 +62,7 @@ function App() {
         path="/"
         element={
           <ProtectedRoute>
-            <Home />
+            <ProtectedLayout><Home /></ProtectedLayout>
           </ProtectedRoute>
         }
       />
@@ -72,7 +70,7 @@ function App() {
         path="/prep"
         element={
           <ProtectedRoute>
-            <Prep />
+            <ProtectedLayout><Prep /></ProtectedLayout>
           </ProtectedRoute>
         }
       />
@@ -80,7 +78,7 @@ function App() {
         path="/practice"
         element={
           <ProtectedRoute>
-            <Practice />
+            <ProtectedLayout><Practice /></ProtectedLayout>
           </ProtectedRoute>
         }
       />
@@ -88,7 +86,7 @@ function App() {
         path="/attempts/:attemptId/scorecard"
         element={
           <ProtectedRoute>
-            <Scorecard />
+            <ProtectedLayout><Scorecard /></ProtectedLayout>
           </ProtectedRoute>
         }
       />

@@ -12,6 +12,7 @@ import { validateRequest } from '../middleware/validateRequest.js';
 const attemptBodySchema = z
   .object({
     track: z.enum(['placement_hr', 'tech_60s', 'abstract', 'research']),
+    topicSource: z.enum(['daily', 'shuffle']).default('daily'),
     takeNumber: z.number().int().min(1).max(2),
     topicId: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid topic id'),
     notes: z.array(z.string().trim().min(1).max(120)).max(4),

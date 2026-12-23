@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import Card from '../components/Card.jsx';
+import Select from '../components/Select.jsx';
+import Button from '../components/Button.jsx';
+import Alert from '../components/Alert.jsx';
+import Spinner from '../components/Spinner.jsx';
+import PageHeader from '../components/PageHeader.jsx';
+import Badge from '../components/Badge.jsx';
+import EmptyState from '../components/EmptyState.jsx';
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 
@@ -8,8 +16,11 @@ export default function Prep() {
   const { token } = useAuth();
   const [tracks, setTracks] = useState([]);
   const [track, setTrack] = useState('placement_hr');
+  const [topicSource, setTopicSource] = useState('daily');
   const [topic, setTopic] = useState(null);
   const [date, setDate] = useState('');
+  const [excludeIds, setExcludeIds] = useState([]);
+  const [exhausted, setExhausted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -40,10 +51,15 @@ export default function Prep() {
     async function loadTopic() {
       setLoading(true);
       setError('');
+      setTopic(null);
+      setExhausted(false);
 
       try {
+        const query = new URLSearchParams({ track });
+        excludeIds.forEach((id) => query.append('excludeIds', id));
+        const endpoint = topicSource === 'shuffle' ? 'shuffle' : 'today';
         const response = await fetch(
-          `${apiBaseUrl}/api/v1/topics/today?track=${encodeURIComponent(track)}`,
+          `${apiBaseUrl}/api/v1/topics/${endpoint}?${query}`,
           {
             headers: { Authorization: `Bearer ${token}` },
           },
@@ -51,12 +67,16 @@ export default function Prep() {
         const payload = await response.json();
 
         if (!response.ok) {
-          throw new Error(payload.message || 'Unable to load today’s topic.');
+          throw new Error(
+            payload.message
+              || `Unable to load ${topicSource === 'daily' ? 'today’s' : 'shuffle'} topic.`,
+          );
         }
 
         if (active) {
           setTopic(payload.topic);
-          setDate(payload.date);
+          setDate(payload.date || '');
+          setExhausted(Boolean(payload.exhausted));
         }
       } catch (requestError) {
         if (active) {
@@ -74,52 +94,95 @@ export default function Prep() {
     return () => {
       active = false;
     };
-  }, [track, token]);
+  }, [excludeIds, track, token, topicSource]);
+
+  function chooseTopicSource(source) {
+    setTopicSource(source);
+    setExcludeIds([]);
+  }
+
+  function changeTrack(event) {
+    setTrack(event.target.value);
+    setExcludeIds([]);
+  }
+
+  function spinAgain() {
+    if (topic) {
+      setExcludeIds((currentIds) => (
+        currentIds.includes(topic.id) ? currentIds : [...currentIds, topic.id]
+      ));
+    }
+  }
+
+  const practiceSearch = new URLSearchParams({ track, topicSource });
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-white">
-      <section className="w-full max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-8 shadow-xl">
-        <p className="text-sm font-semibold uppercase tracking-widest text-indigo-300">
-          Daily prep
-        </p>
-        <h1 className="mt-3 text-3xl font-bold">Today’s topic</h1>
+    <main className="min-h-[calc(100vh-4rem)] px-4 py-8 sm:px-6 sm:py-10">
+      <section className="mx-auto w-full max-w-2xl">
+        <PageHeader eyebrow="Daily prep" title={topicSource === 'daily' ? 'Today’s topic' : 'Shuffle'} description="Choose a track and topic, then begin a focused practice session." />
 
-        <label className="mt-6 block text-sm font-semibold text-slate-200" htmlFor="track">
-          Track
-        </label>
-        <select
-          id="track"
-          className="mt-2 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-3 text-white"
-          value={track}
-          onChange={(event) => setTrack(event.target.value)}
-        >
+        <div className="mt-6 flex gap-3" role="group" aria-label="Topic source">
+          <Button
+            variant={topicSource === 'daily' ? 'primary' : 'secondary'}
+            aria-pressed={topicSource === 'daily'}
+            onClick={() => chooseTopicSource('daily')}
+          >
+            Today&apos;s topic
+          </Button>
+          <Button
+            variant={topicSource === 'shuffle' ? 'primary' : 'secondary'}
+            aria-pressed={topicSource === 'shuffle'}
+            onClick={() => chooseTopicSource('shuffle')}
+          >
+            Shuffle
+          </Button>
+        </div>
+
+        <Select id="track" label="Track" value={track} onChange={changeTrack}>
           {tracks.map((item) => (
             <option key={item.id} value={item.id}>
               {item.label}
             </option>
           ))}
-        </select>
+        </Select>
 
-        {loading && (
-          <p className="mt-6 text-slate-300">Loading today’s topic...</p>
-        )}
-        {error && (
-          <p className="mt-6 text-red-300" role="alert">
-            {error}
-          </p>
+        {loading && <Card className="mt-6 p-6"><Spinner label={`Loading ${topicSource === 'daily' ? 'today’s' : 'shuffle'} topic`} /></Card>}
+        {error && <Alert className="mt-6" title="Could not load prep">{error}</Alert>}
+        {!loading && !error && exhausted && (
+          <Alert className="mt-6" title="You’ve covered every topic">
+            This track has no unspoken topics left. Here’s the least recently spoken topic.
+          </Alert>
         )}
         {!loading && !error && topic && (
-          <div className="mt-6 rounded-xl border border-indigo-500/40 bg-indigo-950/40 p-5">
-            <p className="text-sm text-indigo-200">IST date: {date}</p>
-            <p className="mt-3 text-xl font-semibold leading-relaxed">
+          <Card className="mt-6 border-accent/30 p-5 sm:p-6">
+            <Badge tone="accent">
+              {topicSource === 'daily' ? `IST date: ${date}` : 'Shuffle topic'}
+            </Badge>
+            <p className="mt-5 text-xl font-semibold leading-8 text-text">
               {topic.text}
             </p>
+            {topicSource === 'shuffle' && (
+              <Button
+                className="mt-6 w-full"
+                variant="secondary"
+                onClick={spinAgain}
+                loading={loading}
+              >
+                Spin again
+              </Button>
+            )}
             <Link
-              className="mt-5 inline-flex w-full justify-center rounded-lg bg-indigo-600 px-4 py-3 font-semibold hover:bg-indigo-500"
-              to={`/practice?track=${encodeURIComponent(track)}`}
+              className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-md bg-accent px-4 py-2.5 font-semibold text-white hover:bg-accent-hover"
+              to={{ pathname: '/practice', search: `?${practiceSearch}` }}
+              state={{ topic, date, topicSource, track, exhausted }}
             >
-              Start today’s practice
+              {topicSource === 'daily' ? 'Start today’s practice' : 'Start shuffle practice'}
             </Link>
+          </Card>
+        )}
+        {!loading && !error && !topic && (
+          <div className="mt-6">
+            <EmptyState title="No topic available" description="There is no topic to prepare right now. Try another track." />
           </div>
         )}
       </section>

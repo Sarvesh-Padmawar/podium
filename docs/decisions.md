@@ -137,3 +137,19 @@ Decision: Sum Gemini `usageMetadata` across transcript and scorecard calls and p
 Reason: Usage is provider-returned data and should be stored separately from the scorecard. A server-side model constant and environment override keep model changes in configuration rather than source edits.
 
 Alternative rejected: Counting provider calls or estimating cost locally, which would not represent Gemini's reported token usage.
+
+## 18. Mobile-first Tailwind v4 visual system
+
+Decision: Define the pass-1 visual system in `client/src/index.css` with Tailwind v4 `@theme` variables, and reuse small plain-JavaScript React primitives for buttons, cards, inputs, selects, badges, alerts, spinners, headers, and empty states. Use one indigo accent, reserve teal/amber/red for status feedback, preserve existing API calls and state handlers, and wrap protected pages in a shared responsive navbar.
+
+Reason: Theme variables create consistent values for colors and typography, while reusable primitives keep spacing, 44px tap targets, focus rings, loading states, and dark surface treatments consistent across Login, Register, Prep, Practice, and Scorecard.
+
+Alternative rejected: Restyling each page independently with separate arbitrary utility values. That would be faster for one pass but would make future color, spacing, and component behavior harder to keep consistent.
+
+## 19. Personal shuffle topics and attempt source
+
+Decision: Keep the daily-topic endpoint unchanged and add a protected shuffle endpoint. Build the user's spoken-topic map from Attempts grouped by `topicId` and latest `createdAt`, restricted to the authenticated user, track, and active topic IDs. Select randomly in application code from eligible active topics; honor session exclusions and, when all active topics have been spoken, return the least recently spoken non-excluded topic with `exhausted: true`. Store `topicSource` as `daily` or `shuffle` on each Attempt, defaulting to `daily` for existing request compatibility.
+
+Reason: The aggregation returns one recency record per active topic rather than transferring all Attempt documents to the application, and the compound `{ user: 1, track: 1, topicId: 1, createdAt: -1 }` index narrows the lookup by user, track, and topic. Application-side random selection keeps the rules directly unit-testable and fits the current curated topic pool. Practice receives the selected topic through router state so the shuffle result remains the one submitted.
+
+Alternative rejected: Adding a collection to track spoken topics would duplicate data already in Attempts. Database `$sample` avoids transferring candidate topic documents, but sampling after eligibility filters can still scan the matching set and makes the selection rules harder to unit-test in isolation. If the topic pool grows substantially, database sampling can be reconsidered.

@@ -1,4 +1,6 @@
+import Attempt from '../models/Attempt.js';
 import Topic from '../models/Topic.js';
+import { selectShuffleTopic } from '../services/topicSelectionService.js';
 import { getIstDateString } from '../utils/istDate.js';
 
 const TRACKS = [
@@ -42,6 +44,68 @@ export async function getTodayTopic(request, response, next) {
     });
   } catch (error) {
     next(error);
+  }
+}
+
+export async function getShuffleTopic(request, response, next) {
+  const { track, excludeIds = [] } = request.validated.query;
+
+  try {
+    const topics = await Topic.find({ track, isActive: true })
+      .select('_id text')
+      .lean();
+
+    if (topics.length === 0) {
+      return response.status(404).json({
+        message: 'No active topics are available for this track.',
+      });
+    }
+
+    const spokenTopics = await Attempt.aggregate([
+      {
+        $match: {
+          user: request.user._id,
+          track,
+          topicId: { $in: topics.map((topic) => topic._id) },
+        },
+      },
+      {
+        $group: {
+          _id: '$topicId',
+          lastSpokenAt: { $max: '$createdAt' },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          topicId: '$_id',
+          lastSpokenAt: 1,
+        },
+      },
+    ]);
+
+    const selection = selectShuffleTopic({
+      topics,
+      spokenTopics,
+      excludeIds,
+    });
+
+    if (!selection) {
+      return response.status(404).json({
+        message: 'No eligible topics are available for this track.',
+      });
+    }
+
+    return response.status(200).json({
+      track,
+      topic: {
+        id: String(selection.topic._id),
+        text: selection.topic.text,
+      },
+      exhausted: selection.exhausted,
+    });
+  } catch (error) {
+    return next(error);
   }
 }
 
