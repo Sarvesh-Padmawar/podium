@@ -6,6 +6,7 @@ import {
   getTracks,
 } from '../controllers/topicController.js';
 import { requireAuth } from '../middleware/requireAuth.js';
+import { requireHandle } from '../middleware/requireHandle.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 
 const todayQuerySchema = z
@@ -40,18 +41,21 @@ const router = Router();
 router.get(
   '/shuffle',
   requireAuth,
+  requireHandle,
   validateRequest(shuffleQuerySchema, 'query'),
   getShuffleTopic,
 );
 router.get(
   '/today',
   requireAuth,
+  requireHandle,
   validateRequest(todayQuerySchema, 'query'),
   getTodayTopic,
 );
 router.get(
   '/tracks',
   requireAuth,
+  requireHandle,
   validateRequest(emptyBodySchema),
   getTracks,
 );

@@ -98,6 +98,7 @@ export function AuthProvider({ children }) {
         body: credentials,
       });
       saveSession(result);
+      return result;
     },
     [saveSession],
   );
@@ -109,8 +110,49 @@ export function AuthProvider({ children }) {
         body: credentials,
       });
       saveSession(result);
+      return result;
     },
     [saveSession],
+  );
+
+  const signInWithGoogle = useCallback(
+    async (credential) => {
+      const result = await authRequest('google', {
+        method: 'POST',
+        body: { credential },
+      });
+      saveSession(result);
+      return result;
+    },
+    [saveSession],
+  );
+
+  const linkGoogle = useCallback(
+    async (credential, password) => {
+      const result = await authRequest('google/link', {
+        method: 'POST',
+        body: { credential, password },
+        token,
+      });
+      setUser(result.user);
+      setError('');
+      return result;
+    },
+    [token],
+  );
+
+  const setHandle = useCallback(
+    async (handle) => {
+      const result = await authRequest('handle', {
+        method: 'POST',
+        body: { handle },
+        token,
+      });
+      setUser(result.user);
+      setError('');
+      return result;
+    },
+    [token],
   );
 
   const logout = useCallback(async () => {
@@ -123,15 +165,41 @@ export function AuthProvider({ children }) {
         });
       }
     } finally {
-      window.localStorage.removeItem(tokenStorageKey);
-      setToken(null);
-      setUser(null);
+      try {
+        window.google?.accounts?.id?.disableAutoSelect?.();
+      } finally {
+        window.localStorage.removeItem(tokenStorageKey);
+        setToken(null);
+        setUser(null);
+      }
     }
   }, [token]);
 
   const value = useMemo(
-    () => ({ user, token, loading, error, login, register, logout }),
-    [user, token, loading, error, login, register, logout],
+    () => ({
+      user,
+      token,
+      loading,
+      error,
+      login,
+      register,
+      signInWithGoogle,
+      linkGoogle,
+      setHandle,
+      logout,
+    }),
+    [
+      user,
+      token,
+      loading,
+      error,
+      login,
+      register,
+      signInWithGoogle,
+      linkGoogle,
+      setHandle,
+      logout,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

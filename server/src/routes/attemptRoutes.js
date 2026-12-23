@@ -7,6 +7,7 @@ import {
   getAttemptVideoUrl,
 } from '../controllers/attemptsController.js';
 import { requireAuth } from '../middleware/requireAuth.js';
+import { requireHandle } from '../middleware/requireHandle.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 
 const attemptBodySchema = z
@@ -34,24 +35,28 @@ const router = Router();
 router.post(
   '/',
   requireAuth,
+  requireHandle,
   validateRequest(attemptBodySchema),
   createAttempt,
 );
 router.get(
   '/:id',
   requireAuth,
+  requireHandle,
   validateRequest(attemptParamsSchema, 'params'),
   getAttempt,
 );
 router.post(
   '/:id/analyze',
   requireAuth,
+  requireHandle,
   validateRequest(attemptParamsSchema, 'params'),
   analyzeAttempt,
 );
 router.get(
   '/:id/video-url',
   requireAuth,
+  requireHandle,
   validateRequest(attemptParamsSchema, 'params'),
   getAttemptVideoUrl,
 );

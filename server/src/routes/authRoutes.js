@@ -2,46 +2,46 @@ import { Router } from 'express';
 import { z } from 'zod';
 import {
   getMe,
+  googleLogin,
+  linkGoogle,
   login,
   logout,
   register,
+  setHandle,
 } from '../controllers/authController.js';
+import { googleAuthRateLimit } from '../middleware/authRateLimit.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { validateRequest } from '../middleware/validateRequest.js';
-
-const passwordSchema = z
-  .string()
-  .min(8, 'Password must be at least 8 characters')
-  .refine(
-    (password) => Buffer.byteLength(password, 'utf8') <= 72,
-    'Password must be 72 bytes or fewer',
-  );
-
-const registerSchema = z
-  .object({
-    email: z.string().trim().email('Enter a valid email address').toLowerCase(),
-    password: passwordSchema,
-    handle: z
-      .string()
-      .trim()
-      .regex(
-        /^[a-zA-Z0-9_]{3,20}$/,
-        'Handle must be 3-20 characters using only letters, numbers, and underscores',
-      )
-      .toLowerCase(),
-  })
-  .strict();
-
-const loginSchema = z
-  .object({
-    email: z.string().trim().email('Enter a valid email address').toLowerCase(),
-    password: passwordSchema,
-  })
-  .strict();
+import {
+  googleCredentialSchema,
+  googleLinkSchema,
+  handleBodySchema,
+  loginSchema,
+  registerSchema,
+} from '../utils/authSchemas.js';
 
 const emptyBodySchema = z.object({}).strict();
 const router = Router();
 
+router.post(
+  '/google',
+  googleAuthRateLimit,
+  validateRequest(googleCredentialSchema),
+  googleLogin,
+);
+router.post(
+  '/google/link',
+  requireAuth,
+  googleAuthRateLimit,
+  validateRequest(googleLinkSchema),
+  linkGoogle,
+);
+router.post(
+  '/handle',
+  requireAuth,
+  validateRequest(handleBodySchema),
+  setHandle,
+);
 router.post('/register', validateRequest(registerSchema), register);
 router.post('/login', validateRequest(loginSchema), login);
 router.post(

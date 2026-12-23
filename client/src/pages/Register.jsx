@@ -5,9 +5,10 @@ import Card from '../components/Card.jsx';
 import Input from '../components/Input.jsx';
 import Button from '../components/Button.jsx';
 import Alert from '../components/Alert.jsx';
+import GoogleSignInButton from '../components/GoogleSignInButton.jsx';
 
 export default function Register() {
-  const { register } = useAuth();
+  const { register, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -19,12 +20,25 @@ export default function Register() {
 
     const formData = new FormData(event.currentTarget);
     try {
-      await register({
+      const result = await register({
         email: formData.get('email'),
         password: formData.get('password'),
         handle: formData.get('handle'),
       });
-      navigate('/', { replace: true });
+      navigate(result.needsHandle ? '/choose-handle' : '/', { replace: true });
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleGoogleCredential(credential) {
+    setError('');
+    setSubmitting(true);
+    try {
+      const result = await signInWithGoogle(credential);
+      navigate(result.needsHandle ? '/choose-handle' : '/', { replace: true });
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -48,6 +62,14 @@ export default function Register() {
             {submitting ? 'Creating account' : 'Create account'}
           </Button>
         </form>
+
+        <div className="my-6 border-t border-border pt-6">
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            onError={setError}
+            disabled={submitting}
+          />
+        </div>
 
         <p className="mt-6 text-sm text-text-muted">
           Already have an account?{' '}

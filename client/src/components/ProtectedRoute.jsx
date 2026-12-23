@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import Spinner from './Spinner.jsx';
 import Alert from './Alert.jsx';
 
-export default function ProtectedRoute({ children }) {
+export default function ProtectedRoute({ children, allowMissingHandle = false }) {
   const { user, loading, error } = useAuth();
 
   if (loading) {
@@ -24,6 +24,10 @@ export default function ProtectedRoute({ children }) {
 
   if (!user) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (!user.handle && !allowMissingHandle) {
+    return <Navigate to="/choose-handle" replace />;
   }
 
   return children;

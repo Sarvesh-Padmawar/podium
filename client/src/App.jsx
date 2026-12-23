@@ -5,9 +5,11 @@ import Navbar from './components/Navbar.jsx';
 import Card from './components/Card.jsx';
 import Button from './components/Button.jsx';
 import Alert from './components/Alert.jsx';
+import LinkGoogleAccount from './components/LinkGoogleAccount.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
+import ChooseHandle from './pages/ChooseHandle.jsx';
 import Prep from './pages/Prep.jsx';
 import Practice from './pages/Practice.jsx';
 import Scorecard from './pages/Scorecard.jsx';
@@ -39,6 +41,7 @@ function Home() {
         <Link className="mt-8 inline-flex min-h-11 w-full items-center justify-center rounded-md bg-accent px-4 py-2.5 font-semibold text-white hover:bg-accent-hover" to="/prep">
           Open daily prep
         </Link>
+        <LinkGoogleAccount />
         {error && <Alert className="mt-4 text-left" title="Could not log out">{error}</Alert>}
         <Button className="mt-3 w-full" variant="secondary" onClick={handleLogout}>Log out</Button>
       </Card>
@@ -92,6 +95,14 @@ function App() {
       />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route
+        path="/choose-handle"
+        element={
+          <ProtectedRoute allowMissingHandle>
+            <ChooseHandle />
+          </ProtectedRoute>
+        }
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

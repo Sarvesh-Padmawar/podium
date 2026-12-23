@@ -153,3 +153,27 @@ Decision: Keep the daily-topic endpoint unchanged and add a protected shuffle en
 Reason: The aggregation returns one recency record per active topic rather than transferring all Attempt documents to the application, and the compound `{ user: 1, track: 1, topicId: 1, createdAt: -1 }` index narrows the lookup by user, track, and topic. Application-side random selection keeps the rules directly unit-testable and fits the current curated topic pool. Practice receives the selected topic through router state so the shuffle result remains the one submitted.
 
 Alternative rejected: Adding a collection to track spoken topics would duplicate data already in Attempts. Database `$sample` avoids transferring candidate topic documents, but sampling after eligibility filters can still scan the matching set and makes the selection rules harder to unit-test in isolation. If the topic pool grows substantially, database sampling can be reconsidered.
+
+## 20. Google Identity Services ID-token sign-in
+
+Decision: Use Google's official Identity Services script to return an ID-token credential to the browser, send it to the server, verify it with `google-auth-library` against `GOOGLE_CLIENT_ID`, and issue Podium's own JWT with only the user id in `sub`. Require Google's issuer, audience, expiry, a stable `sub`, and `email_verified === true`. Store only the Google subject, verified email status, and email; do not persist Google name or profile picture. Limit Google sign-in/link attempts to ten per IP per minute.
+
+Reason: The server, not the browser, is the trust boundary. The ID token proves the Google identity for this client; Podium's JWT remains the only credential used for Podium APIs. The official script avoids another client dependency and the access-token flow is unnecessary because Podium does not call Google APIs.
+
+Alternative rejected: Trusting an email or Google profile supplied by the client, accepting an ID token without checking its audience/issuer/expiry, storing Google profile data without a product need, or adding `@react-oauth/google` as a wrapper around the same official script.
+
+## 21. Explicit dual-proof account linking
+
+Decision: Do not automatically link a Google identity when its verified email matches a password account. Require the user to authenticate the existing password account, re-enter its password, and prove the Google identity with a verified ID token whose email matches that account. Use atomic updates and a unique sparse `googleId` index.
+
+Reason: Password registration does not verify email ownership. Automatic matching could join a victim's Google identity to an account pre-registered by someone else while leaving that attacker's password usable. Requiring both credentials avoids a silent merge. A handle-less Google account receives a Podium JWT but must set its handle once before using practice, upload, or attempt APIs.
+
+Alternative rejected: Automatic email-based linking, which can preserve an attacker's password access; out-of-band email verification, which needs a mail provider and recovery policy; or permanently blocking collisions, which removes self-service linking.
+
+## 22. Optional handles and authentication index migration
+
+Decision: Make `handle` optional with a sparse unique index, keep it set-once through an authenticated Zod-validated endpoint, and guard practice-related APIs until a handle exists. Run `npm run migrate:google-auth-indexes -w server` once before deploying the new server version so the existing non-sparse unique handle index is replaced safely and the sparse Google subject index is present.
+
+Reason: MongoDB's existing non-sparse unique handle index permits only one document without a handle. Replacing it is required for multiple Google-created accounts to exist before onboarding. The one-time migration preserves existing handle values and lets MongoDB reject any duplicates rather than silently changing them.
+
+Alternative rejected: Giving Google-created users a placeholder public handle, which violates the no-handle onboarding requirement, or dropping handle uniqueness and relying on client-side checks, which is race-prone.

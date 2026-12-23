@@ -8,6 +8,7 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "seed:topics": "node src/scripts/seedTopics.js",
+    "migrate:google-auth-indexes": "node src/scripts/migrateGoogleAuthIndexes.js",
     "test:ist-date": "node --test src/utils/istDate.test.js",
     "test": "node --test src/**/*.test.js"
   },
@@ -22,8 +23,11 @@
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "google-auth-library": "^11.4.1",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.6",
+    "podium": "file:..",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -5,9 +5,10 @@ import Card from '../components/Card.jsx';
 import Input from '../components/Input.jsx';
 import Button from '../components/Button.jsx';
 import Alert from '../components/Alert.jsx';
+import GoogleSignInButton from '../components/GoogleSignInButton.jsx';
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -19,11 +20,24 @@ export default function Login() {
 
     const formData = new FormData(event.currentTarget);
     try {
-      await login({
+      const result = await login({
         email: formData.get('email'),
         password: formData.get('password'),
       });
-      navigate('/', { replace: true });
+      navigate(result.needsHandle ? '/choose-handle' : '/', { replace: true });
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleGoogleCredential(credential) {
+    setError('');
+    setSubmitting(true);
+    try {
+      const result = await signInWithGoogle(credential);
+      navigate(result.needsHandle ? '/choose-handle' : '/', { replace: true });
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -46,6 +60,14 @@ export default function Login() {
             {submitting ? 'Signing in' : 'Sign in'}
           </Button>
         </form>
+
+        <div className="my-6 border-t border-border pt-6">
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            onError={setError}
+            disabled={submitting}
+          />
+        </div>
 
         <p className="mt-6 text-sm text-text-muted">
           New to Podium?{' '}
