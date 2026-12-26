@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
+import { useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Navbar from './components/Navbar.jsx';
@@ -24,6 +25,17 @@ function App() {
   const location = useLocation();
   const isAuthRoute = location.pathname === '/login' || location.pathname === '/register';
   const routeKey = isAuthRoute ? 'auth' : location.pathname;
+
+  useEffect(() => {
+    const pageTitles = {
+      '/': 'Oratrum',
+      '/login': 'Sign in | Oratrum',
+      '/register': 'Create account | Oratrum',
+      '/choose-handle': 'Choose a handle | Oratrum',
+    };
+    const attemptMatch = location.pathname.match(/^\/attempts\/[^/]+\/scorecard$/);
+    document.title = attemptMatch ? 'Scorecard | Oratrum' : (pageTitles[location.pathname] || 'Oratrum');
+  }, [location.pathname]);
 
   return (
     <AnimatePresence mode="wait" initial={false}>

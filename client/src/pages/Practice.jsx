@@ -705,7 +705,7 @@ export default function Practice({ session, onBack }) {
       <section className="mx-auto w-full max-w-[1200px]">
         {isRecording ? (
           <div className="mb-5 grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-rule pb-3">
-            <span className="min-h-11 inline-flex items-center font-display text-base font-bold text-ink">Podium</span>
+            <span className="min-h-11 inline-flex items-center font-display text-base font-bold text-ink">Oratrum</span>
             <p className="text-center text-sm font-semibold text-ink">{takeLabel} · {speakingSeconds} second round</p>
             <Button className="justify-self-end" variant="ghost" onClick={confirmCancelRecording}>Cancel</Button>
           </div>

@@ -16,8 +16,8 @@ export default function AuthLayout() {
 
   return (
     <main className="auth-layout">
-      <aside className="auth-brand-panel" aria-label="Podium">
-        <div className="auth-wordmark">Podium</div>
+      <aside className="auth-brand-panel" aria-label="Oratrum">
+        <div className="auth-wordmark">Oratrum</div>
 
         <div className="auth-brand-copy">
           <p className="auth-editorial-label">The art of speaking</p>

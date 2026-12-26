@@ -94,7 +94,7 @@ export default function Login() {
       </form>
 
       <p className="auth-account-link">
-        New to Podium?{' '}
+        New to Oratrum?{' '}
         <Link to="/register">Create an account</Link>
       </p>
     </>

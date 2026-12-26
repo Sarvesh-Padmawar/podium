@@ -245,7 +245,11 @@ export default function Prep({ onStart }) {
       initial="hidden"
     >
       <div className="dashboard-columns grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_minmax(300px,0.42fr)] md:gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.4fr)]">
-        <article className="dashboard-topic min-w-0 md:pr-8 lg:pr-12" aria-labelledby="daily-question">
+        <article
+          aria-labelledby="daily-question"
+          className="dashboard-topic min-w-0 md:pr-8 lg:pr-12"
+          data-track={track}
+        >
           <motion.p className="section-label pt-1" custom={0.04} variants={entranceVariants}>
             {topicSource === 'daily' ? formatTopicDate(date) : 'A fresh question'}
           </motion.p>
@@ -261,7 +265,14 @@ export default function Prep({ onStart }) {
 
           {tracksError && <Alert className="mt-4" title="Could not load topic categories">{tracksError}</Alert>}
 
-          <div className="dashboard-question-frame relative mt-1 min-h-[clamp(148px,22vh,190px)] sm:min-h-[clamp(158px,22vh,194px)] lg:min-h-[clamp(166px,23vh,198px)] md:h-[clamp(158px,22vh,194px)] md:shrink-0 lg:h-[clamp(166px,23vh,198px)]" aria-live="polite">
+          <div
+            aria-live="polite"
+            className={`dashboard-question-frame relative mt-1 ${
+              track === 'research'
+                ? 'dashboard-research-question-frame'
+                : 'min-h-[clamp(148px,22vh,190px)] sm:min-h-[clamp(158px,22vh,194px)] lg:min-h-[clamp(166px,23vh,198px)] md:h-[clamp(158px,22vh,194px)] md:shrink-0 lg:h-[clamp(166px,23vh,198px)]'
+            }`}
+          >
             <AnimatePresence mode="wait" initial={false}>
               {topic ? (
                 <motion.h1
@@ -296,11 +307,22 @@ export default function Prep({ onStart }) {
               variants={entranceVariants}
               custom={0.3}
             >
-              <p className="dashboard-question-description max-w-2xl text-[15px] leading-6 text-muted">
-                {topicSource === 'daily'
-                  ? 'Everyone gets this question today. Take a few minutes to gather your thoughts before you speak.'
-                  : 'Take a few minutes to gather your thoughts before you speak.'}
-              </p>
+              {track === 'research' ? (
+                <div className="dashboard-question-description max-w-2xl">
+                  <p className="section-label text-ink">Things to Explore</p>
+                  <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-[15px] leading-5 text-muted">
+                    {topic.questions?.map((question, index) => (
+                      <li key={`${topic.id}-explore-${index}`}>{question}</li>
+                    ))}
+                  </ol>
+                </div>
+              ) : (
+                <p className="dashboard-question-description max-w-2xl text-[15px] leading-6 text-muted">
+                  {topicSource === 'daily'
+                    ? 'Everyone gets this question today. Take a few minutes to gather your thoughts before you speak.'
+                    : 'Take a few minutes to gather your thoughts before you speak.'}
+                </p>
+              )}
               {exhausted && (
                 <p className="mt-3 text-sm leading-6 text-muted" role="status">
                   You’ve covered every question in this track. Here’s the least recently spoken one.

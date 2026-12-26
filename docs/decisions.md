@@ -164,9 +164,9 @@ Alternative rejected: Adding a collection to track spoken topics would duplicate
 
 ## 20. Google Identity Services ID-token sign-in
 
-Decision: Use Google's official Identity Services script to return an ID-token credential to the browser, send it to the server, verify it with `google-auth-library` against `GOOGLE_CLIENT_ID`, and issue Podium's own JWT with only the user id in `sub`. Require Google's issuer, audience, expiry, a stable `sub`, and `email_verified === true`. Store only the Google subject, verified email status, and email; do not persist Google name or profile picture. Limit Google sign-in/link attempts to ten per IP per minute.
+Decision: Use Google's official Identity Services script to return an ID-token credential to the browser, send it to the server, verify it with `google-auth-library` against `GOOGLE_CLIENT_ID`, and issue Oratrum's own JWT with only the user id in `sub`. Require Google's issuer, audience, expiry, a stable `sub`, and `email_verified === true`. Store only the Google subject, verified email status, and email; do not persist Google name or profile picture. Limit Google sign-in/link attempts to ten per IP per minute.
 
-Reason: The server, not the browser, is the trust boundary. The ID token proves the Google identity for this client; Podium's JWT remains the only credential used for Podium APIs. The official script avoids another client dependency and the access-token flow is unnecessary because Podium does not call Google APIs.
+Reason: The server, not the browser, is the trust boundary. The ID token proves the Google identity for this client; Oratrum's JWT remains the only credential used for Oratrum APIs. The official script avoids another client dependency and the access-token flow is unnecessary because Oratrum does not call Google APIs.
 
 Alternative rejected: Trusting an email or Google profile supplied by the client, accepting an ID token without checking its audience/issuer/expiry, storing Google profile data without a product need, or adding `@react-oauth/google` as a wrapper around the same official script.
 
@@ -174,7 +174,7 @@ Alternative rejected: Trusting an email or Google profile supplied by the client
 
 Decision: Do not automatically link a Google identity when its verified email matches a password account. Require the user to authenticate the existing password account, re-enter its password, and prove the Google identity with a verified ID token whose email matches that account. Use atomic updates and a unique sparse `googleId` index.
 
-Reason: Password registration does not verify email ownership. Automatic matching could join a victim's Google identity to an account pre-registered by someone else while leaving that attacker's password usable. Requiring both credentials avoids a silent merge. A handle-less Google account receives a Podium JWT but must set its handle once before using practice, upload, or attempt APIs.
+Reason: Password registration does not verify email ownership. Automatic matching could join a victim's Google identity to an account pre-registered by someone else while leaving that attacker's password usable. Requiring both credentials avoids a silent merge. A handle-less Google account receives an Oratrum JWT but must set its handle once before using practice, upload, or attempt APIs.
 
 Alternative rejected: Automatic email-based linking, which can preserve an attacker's password access; out-of-band email verification, which needs a mail provider and recovery policy; or permanently blocking collisions, which removes self-service linking.
 
@@ -225,3 +225,27 @@ Decision: Keep topic selection and the full practice session under `/`, passing 
 Reason: The session stays in one page without changing recording, upload, or scorecard behavior. Excluding only the current topic avoids immediate repeats while leaving the server's existing unspoken-topic selection in control.
 
 Alternative rejected: Keeping separate prep/practice routes or adding a client-side spin limit that the requested flow does not have.
+
+## 28. Research concept topic pool
+
+Decision: Seed 200 unique, concept-based research prompts that ask users to examine each concept's definition, supporting or challenging evidence, implications, and practical applications. Deactivate superseded research topics instead of deleting them.
+
+Reason: A curated concept pool supports evidence-led exploration while retaining existing Attempt references to historical topic documents and copied topic text. Daily and shuffle selection continue to use the existing active-topic behavior.
+
+Alternative rejected: Deleting old topics, which could break historical Attempt references, or leaving superseded topics active, which would mix the old opinion prompts into the new pool.
+
+## 29. Research topic exploration questions
+
+Decision: Store three concept-specific exploration questions on each research Topic and return them only for the Research & Opinion track. Display them in the existing Prep description area beneath the concept title.
+
+Reason: Keeping questions on the existing Topic records preserves the current selection model and historical Attempt references while allowing concise headings and focused research prompts. Research-only flow layout keeps the longer content in normal document order without changing other tracks.
+
+Alternative rejected: Encoding questions into the topic title, which makes headings repetitive, or adding a separate collection and lookup path for supporting questions.
+
+## 30. Rebrand from Podium to Oratrum
+
+Decision: Rebrand the public-facing application name to Oratrum while preserving existing internal identifiers, authentication storage keys, API routes, database names, Cloudinary prefixes, and environment variables.
+
+Reason: The visible brand can change consistently without invalidating stored sessions or data and without changing backend behavior.
+
+Alternative rejected: Renaming internal package names, storage keys, folders, or API integrations, which would add migration and compatibility risk without a user-facing benefit.

@@ -15,6 +15,17 @@ function getUtcDayIndex(istDate) {
   return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
 }
 
+function toTopicResponse(topic, track) {
+  const topicResponse = {
+    id: String(topic._id ?? topic.id),
+    text: topic.text,
+  };
+  if (track === 'research') {
+    topicResponse.questions = topic.questions ?? [];
+  }
+  return topicResponse;
+}
+
 export async function getTodayTopic(request, response, next) {
   const { track } = request.validated.query;
 
@@ -37,10 +48,7 @@ export async function getTodayTopic(request, response, next) {
     return response.status(200).json({
       date: istDate,
       track,
-      topic: {
-        id: topic.id,
-        text: topic.text,
-      },
+      topic: toTopicResponse(topic, track),
     });
   } catch (error) {
     next(error);
@@ -52,7 +60,7 @@ export async function getShuffleTopic(request, response, next) {
 
   try {
     const topics = await Topic.find({ track, isActive: true })
-      .select('_id text')
+      .select('_id text questions')
       .lean();
 
     if (topics.length === 0) {
@@ -99,10 +107,7 @@ export async function getShuffleTopic(request, response, next) {
 
     return response.status(200).json({
       track,
-      topic: {
-        id: String(selection.topic._id),
-        text: selection.topic.text,
-      },
+      topic: toTopicResponse(selection.topic, track),
       exhausted: selection.exhausted,
     });
   } catch (error) {
