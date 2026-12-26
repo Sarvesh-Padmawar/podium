@@ -112,6 +112,7 @@ export async function buildCoachingHistory({ userId, track, currentAttempt }) {
   const attempts = await Attempt.find({
     user: userId,
     status: 'analyzed',
+    pendingDeletion: { $ne: true },
   })
     .sort({ analyzedAt: -1 })
     .limit(5)

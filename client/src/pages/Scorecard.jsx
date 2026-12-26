@@ -8,6 +8,7 @@ import Alert from '../components/Alert.jsx';
 import Spinner from '../components/Spinner.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import EmptyState from '../components/EmptyState.jsx';
+import StickyNote from '../components/StickyNote.jsx';
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 
@@ -33,12 +34,12 @@ function formatTimestamp(seconds) {
 
 function Score({ label, result }) {
   return (
-    <Card className="p-5">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-text-muted">{label}</h3>
-        <p className="text-3xl font-bold text-accent-hover">{result.score}<span className="text-base font-medium text-text-subtle">/10</span></p>
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <p className="font-display text-4xl font-bold tabular-nums text-ink sm:text-5xl">{result.score}</p>
+        <h3 className="text-sm font-semibold uppercase tracking-[0.1em] text-muted">{label}</h3>
       </div>
-      <p className="mt-3 text-sm leading-6 text-text-muted">{result.feedback}</p>
+      <p className="mt-3 text-sm leading-6 text-muted">{result.feedback}</p>
     </Card>
   );
 }
@@ -170,8 +171,8 @@ export default function Scorecard() {
   const scorecard = attempt?.scorecard;
 
   return (
-    <main className="min-h-[calc(100vh-4rem)] px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-4xl">
+    <main className="w-full">
+      <div className="mx-auto w-full max-w-[1200px]">
         <PageHeader
           eyebrow="Attempt review"
           title="Your scorecard"
@@ -208,26 +209,58 @@ export default function Scorecard() {
         )}
 
         {attempt?.status === 'analyzed' && metrics && scorecard && (
-          <div className="mt-6 space-y-6">
-            <Card className="p-5 sm:p-6">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold">Speech metrics</h2>
+          <div className="mt-6 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-x-10 xl:grid-cols-[minmax(0,700px)_minmax(320px,1fr)]">
+            <header className="min-w-0 lg:col-start-1 lg:row-start-1">
+              <p className="section-label">{attempt.topicText}</p>
+              <h1 className="mt-2 max-w-[18ch] font-display text-3xl font-semibold leading-[1.08] sm:text-4xl">
+                Your notes for a steadier next take.
+              </h1>
+            </header>
+
+            <section className="min-w-0 lg:col-start-1 lg:row-start-2">
+              <h2 className="section-label mb-3">Your scores</h2>
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <Score label="Structure" result={scorecard.structureScore} />
+                <Score label="Content" result={scorecard.contentScore} />
+                <Score label="Delivery" result={scorecard.deliveryScore} />
+              </div>
+            </section>
+
+            <aside className="min-w-0 space-y-5 lg:sticky lg:top-[88px] lg:col-start-2 lg:row-start-1 lg:row-span-6 lg:self-start">
+              <Card className="overflow-hidden p-3">
+                <div className="grid aspect-[4/3] place-items-center rounded-lg border border-rule bg-paper-deep p-5 text-center">
+                  <div>
+                    <p className="section-label">Recording</p>
+                    <p className="mt-2 text-sm leading-6 text-muted">
+                      Playback is not available in this scorecard view.
+                    </p>
+                  </div>
+                </div>
+              </Card>
+              <StickyNote label="Your one focus for next time">
+                {scorecard.focusForNext || scorecard.nextAttemptFocus}
+              </StickyNote>
+            </aside>
+
+            <Card className="min-w-0 p-4 sm:p-6 lg:col-start-1 lg:row-start-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-xl font-bold">The numbers</h2>
                 <Badge tone="accent">This attempt</Badge>
               </div>
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="mt-4 divide-y divide-rule">
                 {[
-                  ['WPM', metrics.wpm],
+                  ['Pace', `${metrics.wpm} words per minute`],
                   ['Words', metrics.wordCount],
                   ['Fillers', metrics.fillerWordCount],
-                  ['Pauses', metrics.pauseCount],
+                  ['Pauses over 2 seconds', metrics.pauseCount],
                 ].map(([label, value]) => (
-                  <div className="rounded-lg border border-border bg-bg p-4" key={label}>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-text-subtle">{label}</p>
-                    <p className="mt-2 text-2xl font-bold text-text">{value}</p>
+                  <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-2 text-sm" key={label}>
+                    <span className="text-muted">{label}</span>
+                    <span className="font-semibold tabular-nums text-ink">{value}</span>
                   </div>
                 ))}
               </div>
-              <p className="mt-4 text-sm text-text-muted">
+              <p className="mt-3 text-sm text-muted">
                 {Object.entries(metrics.fillerBreakdown)
                   .filter(([, count]) => count > 0)
                   .map(([filler, count]) => `${filler}: ${count}`)
@@ -235,57 +268,38 @@ export default function Scorecard() {
               </p>
             </Card>
 
-            <section>
-              <h2 className="mb-3 text-lg font-semibold">Scores</h2>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Score label="Structure" result={scorecard.structureScore} />
-                <Score label="Content" result={scorecard.contentScore} />
-                <Score label="Delivery" result={scorecard.deliveryScore} />
-              </div>
-            </section>
-
-            <Card className="p-5 sm:p-6">
-              <h2 className="text-lg font-semibold">Mistakes timeline</h2>
-              <ol className="mt-5 space-y-0">
+            <Card className="min-w-0 p-4 sm:p-6 lg:col-start-1 lg:row-start-4">
+              <h2 className="font-display text-xl font-bold">Where to look</h2>
+              <ol className="mt-4 divide-y divide-rule">
                 {scorecard.mistakes.map((mistake, index) => (
-                  <li className="grid grid-cols-[52px_1fr] gap-3 pb-5 last:pb-0" key={`${mistake.timestampSeconds}-${index}`}>
-                    <time className="pt-1 text-sm font-bold tabular-nums text-accent-hover">{formatTimestamp(mistake.timestampSeconds)}</time>
-                    <div className="relative border-l border-border pl-5">
-                      <span className="absolute -left-1.5 top-1 h-3 w-3 rounded-full border-2 border-bg bg-accent" aria-hidden="true" />
+                  <li className="grid grid-cols-[52px_minmax(0,1fr)] gap-3 py-4 first:pt-0 last:pb-0" key={`${mistake.timestampSeconds}-${index}`}>
+                    <time className="pt-1 text-sm font-bold tabular-nums text-accent">{formatTimestamp(mistake.timestampSeconds)}</time>
+                    <div className="min-w-0">
                       <p className="font-semibold">{mistake.explanation}</p>
-                      <p className="mt-2 text-sm leading-6 text-text-muted">
-                        Try: {mistake.improvedRewrite}
-                      </p>
+                      <p className="mt-2 text-sm leading-6 text-muted">Try: {mistake.improvedRewrite}</p>
                     </div>
                   </li>
                 ))}
               </ol>
             </Card>
 
-            <Card className="border-accent/40 bg-accent-soft p-5 sm:p-6">
-              <div className="flex items-center gap-2">
-                <Badge tone="accent">Focus for next time</Badge>
-              </div>
-              <p className="mt-4 text-lg font-semibold leading-7 text-text">{scorecard.focusForNext || scorecard.nextAttemptFocus}</p>
-            </Card>
-
-            <Card className="p-5 sm:p-6">
-              <h2 className="text-lg font-semibold">Progress vs previous attempt</h2>
+            <Card className="min-w-0 p-4 sm:p-6 lg:col-start-1 lg:row-start-5">
+              <h2 className="font-display text-xl font-bold">Progress vs previous attempt</h2>
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-lg border border-border bg-bg p-4">
-                  <p className="text-xs text-text-subtle">Previous focus</p>
+                <div className="rounded-lg border border-rule bg-paper p-4">
+                  <p className="text-sm text-muted">Previous focus</p>
                   <p className={`mt-2 font-semibold ${scorecard.previousFocusFollowed === true ? 'text-success' : scorecard.previousFocusFollowed === false ? 'text-warning' : 'text-text-muted'}`}>
                     {scorecard.previousFocusFollowed === true ? '↑ Followed' : scorecard.previousFocusFollowed === false ? '↓ Not followed' : '— No previous baseline'}
                   </p>
                 </div>
-                <div className="rounded-lg border border-border bg-bg p-4">
-                  <p className="text-xs text-text-subtle">Regressions</p>
+                <div className="rounded-lg border border-rule bg-paper p-4">
+                  <p className="text-sm text-muted">Regressions</p>
                   <p className={`mt-2 font-semibold ${scorecard.regressions?.length ? 'text-warning' : 'text-success'}`}>
                     {scorecard.regressions?.length ? `↓ ${scorecard.regressions.length} noted` : 'No regressions'}
                   </p>
                 </div>
-                <div className="rounded-lg border border-border bg-bg p-4">
-                  <p className="text-xs text-text-subtle">Recurring issues</p>
+                <div className="rounded-lg border border-rule bg-paper p-4">
+                  <p className="text-sm text-muted">Recurring issues</p>
                   <p className={`mt-2 font-semibold ${scorecard.recurringIssues?.length ? 'text-warning' : 'text-success'}`}>
                     {scorecard.recurringIssues?.length ? `↓ ${scorecard.recurringIssues.length} recurring` : 'None recurring'}
                   </p>
@@ -293,21 +307,21 @@ export default function Scorecard() {
               </div>
             </Card>
 
-            <Card className="p-5 sm:p-6">
-              <h2 className="text-lg font-semibold">What to improve</h2>
-              <ul className="mt-3 space-y-2 text-sm text-text-muted">
+            <Card className="min-w-0 p-4 sm:p-6 lg:col-start-1 lg:row-start-6">
+              <h2 className="font-display text-xl font-bold">What to improve</h2>
+              <ul className="mt-3 space-y-3 text-sm text-muted">
                 {scorecard.improvements.map((improvement) => (
                   <li className="flex gap-3" key={improvement}><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />{improvement}</li>
                 ))}
               </ul>
               <h3 className="mt-5 font-semibold">Body language</h3>
-              <ul className="mt-2 space-y-2 text-sm text-text-muted">
+              <ul className="mt-2 space-y-3 text-sm text-muted">
                 {scorecard.bodyLanguageNotes.map((note) => <li className="flex gap-3" key={note}><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />{note}</li>)}
               </ul>
               {scorecard.researchNotesUsed.length > 0 && (
                 <>
                   <h3 className="mt-5 font-semibold">Research notes used</h3>
-                  <ul className="mt-2 space-y-2 text-sm text-text-muted">
+                  <ul className="mt-2 space-y-3 text-sm text-muted">
                     {scorecard.researchNotesUsed.map(({ noteIndex, explanation }) => (
                       <li className="flex gap-3" key={`${noteIndex}-${explanation}`}>
                         <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />

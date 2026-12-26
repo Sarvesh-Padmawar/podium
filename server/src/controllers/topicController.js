@@ -67,6 +67,7 @@ export async function getShuffleTopic(request, response, next) {
           user: request.user._id,
           track,
           topicId: { $in: topics.map((topic) => topic._id) },
+          pendingDeletion: { $ne: true },
         },
       },
       {

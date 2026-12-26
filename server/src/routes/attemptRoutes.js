@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   analyzeAttempt,
   createAttempt,
+  deleteAttempt,
   getAttempt,
   getAttemptVideoUrl,
 } from '../controllers/attemptsController.js';
@@ -59,6 +60,12 @@ router.get(
   requireHandle,
   validateRequest(attemptParamsSchema, 'params'),
   getAttemptVideoUrl,
+);
+router.delete(
+  '/:id',
+  requireAuth,
+  validateRequest(attemptParamsSchema, 'params'),
+  deleteAttempt,
 );
 
 export default router;

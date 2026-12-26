@@ -98,6 +98,14 @@ Reason: Server-derived identity and topic data prevent client-side attribution c
 
 Alternative rejected: Trusting client-supplied user/topic text or storing duplicate Attempt records when a successful response is lost.
 
+## 13. Shared editorial authentication layout
+
+Decision: Render login and registration inside one shared auth route layout, with a stationary branding panel and transitions limited to the form.
+
+Reason: A shared parent route keeps branding mounted during auth navigation, while scoped CSS and existing motion/theme components deliver the editorial layout without affecting the dashboard or adding dependencies.
+
+Alternative rejected: Duplicating the branding markup in each auth page, which can drift and cannot keep the panel mounted across route changes.
+
 ## 13. Gemini attempt analysis and structured scorecards
 
 Decision: Use the official Gemini Interactions API with the stable `gemini-helium` model. Upload the downloaded attempt through Gemini's Files API once, wait for the file to become active, reference it for both transcript and scorecard calls, request JSON Schema-constrained output, and delete the temporary Gemini file afterward. Keep the provider behind `services/llm/geminiProvider.js`.
@@ -177,3 +185,43 @@ Decision: Make `handle` optional with a sparse unique index, keep it set-once th
 Reason: MongoDB's existing non-sparse unique handle index permits only one document without a handle. Replacing it is required for multiple Google-created accounts to exist before onboarding. The one-time migration preserves existing handle values and lets MongoDB reject any duplicates rather than silently changing them.
 
 Alternative rejected: Giving Google-created users a placeholder public handle, which violates the no-handle onboarding requirement, or dropping handle uniqueness and relying on client-side checks, which is race-prone.
+
+## 24. Paper responsive layouts and visual streak calendar
+
+Decision: Keep mobile as the default layout, retain the centered 560px tablet column through 1023px, and switch the protected app shell and Prep, Practice, and Scorecard to wide desktop layouts at 1024px. The `/streak` route began as a visual-only calendar; decision 25 connects it to persisted streak and calendar APIs.
+
+Reason: The requested desktop compositions need more room while the mobile and tablet layouts remain readable and avoid horizontal scrolling. The initial visual pass did not invent completion data; the later streak feature supplies authoritative practice history.
+
+Alternative rejected: Hardcoding streak data during the initial visual pass or making the 768px tablet layout use the wide desktop composition.
+
+## 25. IST practice streaks, freeze ledger, and calendar
+
+Decision: Count a practice day from any submitted Attempt of at least 30 seconds, regardless of analysis status. Recompute the streak and its distinct freeze-date ledger deterministically from eligible attempt dates on streak/calendar GETs, successful attempt submission, and deletion; do not use a cron job. A missed day before the current IST day is covered by one held freeze when available. Five practice days earn one freeze, capped at two; freezes do not increase the practice-day streak count. Days before the user's IST signup date display as `none`; later non-practice dates display as missed, freeze, or future as applicable.
+
+Reason: The attempt record and its server-assigned `istDate` are the durable source of truth, so analysis failures do not erase practice. Rebuilding and replacing the complete state makes repeated reads idempotent and keeps `freezeDatesUsed` unique by date. The current IST day remains eligible for practice until it ends, so it does not consume a freeze while the user is still able to practice.
+
+Alternative rejected: Incrementing/decrementing stored streak counters per request, which can consume a freeze more than once after retries or fail to repair state after deleting an attempt; a scheduled job, which is unnecessary for lazy updates.
+
+## 26. Owner-only attempt deletion and derived coaching data
+
+Decision: Add an owner-scoped attempt DELETE endpoint. Mark the record pending deletion before calling Cloudinary, delete its authenticated video first, and leave the record pending if media deletion fails so the endpoint can be retried. Pending records are hidden from reads and excluded from streak/profile calculations. After media deletion, rebuild streak and coaching-profile data without the pending attempt, then remove the database record. Rebuild coaching profiles from remaining analyzed attempts after analysis and deletion.
+
+Reason: Cloudinary-first deletion avoids losing the database reference while media still exists. The pending marker makes a failed or interrupted deletion recoverable, while the derived data matches the logical deletion before final record removal.
+
+Alternative rejected: Deleting the database record before deleting media, which can orphan an inaccessible Cloudinary asset, and incrementally editing profile totals after deletion, which cannot reliably reverse aggregates.
+
+## 23. Paper pass 1 visual foundation
+
+Decision: Define the pass-1 visual system with Tailwind v4 `@theme` variables in `client/src/index.css`, use Fraunces/Inter/Caveat through Google Fonts, and adopt `motion` as the only animation dependency. Wrap the application in `MotionConfig reducedMotion="user"` and keep route, press, hover, skeleton, and primitive animations transform/opacity-based.
+
+Reason: The theme variables provide a single contrast-checked paper palette, and MotionConfig plus reduced-motion CSS fallbacks preserve calm behavior for users who request less motion. Shared components keep future stages consistent without changing APIs or application state.
+
+Alternative rejected: Restoring the old dark palette primitives, adding a second animation library, or changing server/routes/models for visual work.
+
+## 27. Single-page topic and practice flow
+
+Decision: Keep topic selection and the full practice session under `/`, passing the chosen topic and track as in-memory session state rather than navigating through `/prep` and `/practice`. Legacy paths redirect to `/`. Shuffle requests exclude the currently displayed topic, allow unlimited re-spins, and do not show a remaining-spin indicator. Preserve Google account linking as an account-menu action.
+
+Reason: The session stays in one page without changing recording, upload, or scorecard behavior. Excluding only the current topic avoids immediate repeats while leaving the server's existing unspoken-topic selection in control.
+
+Alternative rejected: Keeping separate prep/practice routes or adding a client-side spin limit that the requested flow does not have.

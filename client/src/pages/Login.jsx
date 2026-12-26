@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import Card from '../components/Card.jsx';
 import Input from '../components/Input.jsx';
 import Button from '../components/Button.jsx';
 import Alert from '../components/Alert.jsx';
@@ -12,6 +11,7 @@ export default function Login() {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -46,36 +46,75 @@ export default function Login() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-bg px-4 py-10 text-text">
-      <Card className="w-full max-w-md p-6 sm:p-8">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent-hover">Podium</p>
-        <h1 className="mt-3 text-3xl font-bold">Welcome back</h1>
-        <p className="mt-2 text-text-muted">Sign in to continue.</p>
+    <>
+      <header>
+        <h1>Welcome back.</h1>
+        <p className="auth-form-subtitle">Ready to find your voice today?</p>
+      </header>
 
-        <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-          <Input id="email" label="Email" type="email" name="email" autoComplete="email" required />
-          <Input id="password" label="Password" type="password" name="password" autoComplete="current-password" minLength={8} required />
-          {error && <Alert title="Sign in failed">{error}</Alert>}
-          <Button className="w-full" type="submit" loading={submitting}>
-            {submitting ? 'Signing in' : 'Sign in'}
-          </Button>
-        </form>
+      <div className="auth-google">
+        <GoogleSignInButton
+          onCredential={handleGoogleCredential}
+          onError={setError}
+          disabled={submitting}
+        />
+      </div>
+      <div className="auth-divider">or continue with email</div>
 
-        <div className="my-6 border-t border-border pt-6">
-          <GoogleSignInButton
-            onCredential={handleGoogleCredential}
-            onError={setError}
-            disabled={submitting}
+      <form className="auth-fields" onSubmit={handleSubmit}>
+        <Input id="email" label="Email" type="email" name="email" autoComplete="email" required />
+        <div className="auth-password-wrap">
+          <Input
+            id="password"
+            label="Password"
+            type={showPassword ? 'text' : 'password'}
+            name="password"
+            autoComplete="current-password"
+            minLength={8}
+            required
           />
+          <button
+            type="button"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+            onClick={() => setShowPassword((visible) => !visible)}
+          >
+            <PasswordEyeIcon visible={showPassword} />
+          </button>
         </div>
+        {error && <Alert title="Sign in failed">{error}</Alert>}
+        <Button className="auth-submit" type="submit" loading={submitting}>
+          {submitting ? 'Signing in' : 'Sign in'}
+          {!submitting && (
+            <span className="auth-submit-arrow" aria-hidden="true">
+              <ArrowIcon />
+            </span>
+          )}
+        </Button>
+      </form>
 
-        <p className="mt-6 text-sm text-text-muted">
-          New to Podium?{' '}
-          <Link className="font-semibold text-accent-hover hover:text-accent" to="/register">
-            Create an account
-          </Link>
-        </p>
-      </Card>
-    </main>
+      <p className="auth-account-link">
+        New to Podium?{' '}
+        <Link to="/register">Create an account</Link>
+      </p>
+    </>
+  );
+}
+
+function PasswordEyeIcon({ visible }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.6" />
+      {visible && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="1.6" />}
+    </svg>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4.5 12h14m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }

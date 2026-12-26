@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import Card from '../components/Card.jsx';
 import Input from '../components/Input.jsx';
 import Button from '../components/Button.jsx';
 import Alert from '../components/Alert.jsx';
@@ -12,6 +11,7 @@ export default function Register() {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -47,37 +47,89 @@ export default function Register() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-bg px-4 py-10 text-text">
-      <Card className="w-full max-w-md p-6 sm:p-8">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent-hover">Podium</p>
-        <h1 className="mt-3 text-3xl font-bold">Create your account</h1>
-        <p className="mt-2 text-text-muted">Start building your speaking habit.</p>
+    <>
+      <header>
+        <h1>Find your voice.</h1>
+        <p className="auth-form-subtitle">Build your confidence, one question at a time.</p>
+      </header>
 
-        <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-          <Input id="handle" label="Public handle" hint="3-20 letters, numbers, or underscores." type="text" name="handle" autoComplete="username" minLength={3} maxLength={20} pattern="[A-Za-z0-9_]{3,20}" placeholder="your_handle" required />
-          <Input id="email" label="Email" type="email" name="email" autoComplete="email" required />
-          <Input id="password" label="Password" hint="At least 8 characters." type="password" name="password" autoComplete="new-password" minLength={8} required />
-          {error && <Alert title="Registration failed">{error}</Alert>}
-          <Button className="w-full" type="submit" loading={submitting}>
-            {submitting ? 'Creating account' : 'Create account'}
-          </Button>
-        </form>
+      <div className="auth-google">
+        <GoogleSignInButton
+          onCredential={handleGoogleCredential}
+          onError={setError}
+          disabled={submitting}
+        />
+      </div>
+      <div className="auth-divider">or continue with email</div>
 
-        <div className="my-6 border-t border-border pt-6">
-          <GoogleSignInButton
-            onCredential={handleGoogleCredential}
-            onError={setError}
-            disabled={submitting}
+      <form className="auth-fields" onSubmit={handleSubmit}>
+        <Input
+          id="handle"
+          label="Public handle"
+          hint="3-20 letters, numbers, or underscores."
+          type="text"
+          name="handle"
+          autoComplete="username"
+          minLength={3}
+          maxLength={20}
+          pattern="[A-Za-z0-9_]{3,20}"
+          placeholder="your_handle"
+          required
+        />
+        <Input id="email" label="Email" type="email" name="email" autoComplete="email" required />
+        <div className="auth-password-wrap">
+          <Input
+            id="password"
+            label="Password"
+            hint="At least 8 characters."
+            type={showPassword ? 'text' : 'password'}
+            name="password"
+            autoComplete="new-password"
+            minLength={8}
+            required
           />
+          <button
+            type="button"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+            onClick={() => setShowPassword((visible) => !visible)}
+          >
+            <PasswordEyeIcon visible={showPassword} />
+          </button>
         </div>
+        {error && <Alert title="Registration failed">{error}</Alert>}
+        <Button className="auth-submit" type="submit" loading={submitting}>
+          {submitting ? 'Creating account' : 'Create account'}
+          {!submitting && (
+            <span className="auth-submit-arrow" aria-hidden="true">
+              <ArrowIcon />
+            </span>
+          )}
+        </Button>
+      </form>
 
-        <p className="mt-6 text-sm text-text-muted">
-          Already have an account?{' '}
-          <Link className="font-semibold text-accent-hover hover:text-accent" to="/login">
-            Sign in
-          </Link>
-        </p>
-      </Card>
-    </main>
+      <p className="auth-account-link">
+        Already have an account?{' '}
+        <Link to="/login">Sign in</Link>
+      </p>
+    </>
+  );
+}
+
+function PasswordEyeIcon({ visible }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.6" />
+      {visible && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="1.6" />}
+    </svg>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4.5 12h14m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }

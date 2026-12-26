@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { motion } from 'motion/react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import Card from '../components/Card.jsx';
 import Button from '../components/Button.jsx';
@@ -112,24 +113,19 @@ function uploadRecordingToCloudinary(signature, blob, onProgress) {
   });
 }
 
-export default function Practice() {
+export default function Practice({ session, onBack }) {
   const { token } = useAuth();
-  const location = useLocation();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const track = searchParams.get('track') || 'placement_hr';
-  const topicSource = searchParams.get('topicSource') === 'shuffle' ? 'shuffle' : 'daily';
-  const selectedTopic = location.state?.track === track
-    && location.state?.topicSource === topicSource
-    ? location.state
-    : null;
+  const track = session.track || 'placement_hr';
+  const topicSource = session.topicSource === 'shuffle' ? 'shuffle' : 'daily';
+  const selectedTopic = session;
   const [tracks, setTracks] = useState([]);
   const [topic, setTopic] = useState(null);
   const [date, setDate] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [stage, setStage] = useState('topic');
-  const [researchMinutes, setResearchMinutes] = useState(5);
+  const [researchMinutes, setResearchMinutes] = useState(session.prepMinutes || 5);
   const [notes, setNotes] = useState([]);
   const [noteDraft, setNoteDraft] = useState('');
   const [noteError, setNoteError] = useState('');
@@ -164,6 +160,34 @@ export default function Practice() {
   const objectUrlsRef = useRef([]);
   const mountedRef = useRef(true);
   const uploadInProgressRef = useRef(false);
+
+  useEffect(() => {
+    document.body.classList.toggle('is-recording-mode', isRecording);
+    return () => document.body.classList.remove('is-recording-mode');
+  }, [isRecording]);
+
+  useEffect(() => {
+    if (!isRecording) return undefined;
+
+    function handleRecordingKeys(event) {
+      const target = event.target;
+      if (target instanceof HTMLElement && target.matches('input, textarea, select, [contenteditable="true"]')) {
+        return;
+      }
+
+      if (event.code === 'Space') {
+        event.preventDefault();
+        if (!isFinishingRecording) finishRecording();
+      } else if (event.key === 'Escape' && !isFinishingRecording) {
+        if (window.confirm('Cancel this recording and return to prep?')) {
+          onBack();
+        }
+      }
+    }
+
+    window.addEventListener('keydown', handleRecordingKeys);
+    return () => window.removeEventListener('keydown', handleRecordingKeys);
+  }, [isFinishingRecording, isRecording, onBack]);
 
   useEffect(() => {
     let active = true;
@@ -220,7 +244,7 @@ export default function Practice() {
     return () => {
       active = false;
     };
-  }, [location.state, selectedTopic, token, topicSource, track]);
+  }, [selectedTopic, token, topicSource, track]);
 
   useEffect(() => {
     if (stage !== 'research') {
@@ -668,33 +692,52 @@ export default function Practice() {
   const trackLabel = tracks.find((item) => item.id === track)?.label || track.replace(/_/g, ' ');
   const activeStageIndex = stages.indexOf(stage);
   const isUploadingAttempt = ['signing', 'uploading', 'creating'].includes(uploadStatus);
+  const takeLabel = take1 ? 'Take 2' : 'Take 1';
+
+  function confirmCancelRecording() {
+    if (window.confirm('Cancel this recording and return to prep?')) {
+      onBack();
+    }
+  }
 
   return (
-    <main className="min-h-[calc(100vh-4rem)] px-4 py-8 sm:px-6 sm:py-10">
-      <section className="mx-auto w-full max-w-3xl">
-        <PageHeader
-          eyebrow="Practice session"
-          title="Your daily speaking practice"
-          back={
-            <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-hover hover:text-accent" to="/prep">
-              ← Back to daily prep
-            </Link>
-          }
-        />
-        <ol className="mb-6 grid grid-cols-5 gap-1 text-center text-xs sm:gap-2 sm:text-sm" aria-label="Practice stages">
+    <main className="w-full">
+      <section className="mx-auto w-full max-w-[1200px]">
+        {isRecording ? (
+          <div className="mb-5 grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-rule pb-3">
+            <span className="min-h-11 inline-flex items-center font-display text-base font-bold text-ink">Podium</span>
+            <p className="text-center text-sm font-semibold text-ink">{takeLabel} · {speakingSeconds} second round</p>
+            <Button className="justify-self-end" variant="ghost" onClick={confirmCancelRecording}>Cancel</Button>
+          </div>
+        ) : (
+          <PageHeader
+            eyebrow="Practice session"
+            title="Your daily speaking practice"
+            back={
+              <button
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-hover hover:text-accent"
+                onClick={onBack}
+                type="button"
+              >
+                ← Back to topic
+              </button>
+            }
+          />
+        )}
+        {!isRecording && <ol className="mb-6 grid grid-cols-5 gap-1 text-center text-sm sm:gap-2" aria-label="Practice stages">
             {['Topic', 'Research', 'Speak', 'Review', 'Done'].map((label, index) => (
               <li
-                className={`min-h-11 rounded-md px-1 py-3 ${
+                className={`min-h-11 rounded-lg px-1 py-3 ${
                   index <= activeStageIndex
-                    ? 'border border-accent/30 bg-accent-soft font-semibold text-accent-hover'
-                    : 'border border-border bg-surface text-text-subtle'
+                    ? 'border-[1.5px] border-ink bg-marker font-semibold text-ink'
+                    : 'border-[1.5px] border-rule bg-paper text-muted'
                 }`}
                 key={label}
               >
                 {label}
               </li>
             ))}
-        </ol>
+        </ol>}
 
         {loading && <Card className="p-6"><Spinner label="Loading today’s topic" /></Card>}
         {error && <Alert className="mt-6" title="Could not load practice">{error}</Alert>}
@@ -709,7 +752,12 @@ export default function Practice() {
                     ? `${trackLabel} · IST date: ${date}`
                     : `${trackLabel} · Shuffle`}
                 </Badge>
-                <h2 className="mt-5 text-xl font-semibold leading-8">{topic.text}</h2>
+                <motion.h2
+                  className="mt-5 text-xl font-semibold leading-8"
+                  layoutId={topicSource === 'daily' ? 'practice-topic-question' : undefined}
+                >
+                  {topic.text}
+                </motion.h2>
                 <p className="mt-4 text-sm leading-6 text-text-muted">
                   You’ll have a short research window, then one timed recording. Your recording stays on this device.
                 </p>
@@ -756,7 +804,7 @@ export default function Practice() {
                     />
                     <Button variant="secondary" type="submit">Add note</Button>
                   </div>
-                  <p className="mt-1.5 text-xs text-text-subtle">
+                  <p className="mt-1.5 text-sm text-muted">
                     Maximum {noteCharacterLimit} characters per note.
                   </p>
                   {noteError && <Alert className="mt-3" title="Check your note">{noteError}</Alert>}
@@ -786,129 +834,132 @@ export default function Practice() {
             )}
 
             {stage === 'speaking' && (
-              <Card className="p-5 sm:p-6">
-                <h2 className="text-xl font-semibold">
-                  {isRecording
-                    ? `${take1 ? 'Take 2' : 'Take 1'} ${isPaused ? 'paused' : 'in progress'}`
-                    : 'Get ready to speak'}
-                </h2>
-                <p className="mt-2 text-text-muted">
-                  {isPaused
-                    ? 'Recording and timer are paused. Your camera preview remains live.'
-                    : isRecording
-                      ? 'Your notes are hidden while you speak.'
-                      : 'Your notes will be hidden once recording starts.'}
-                </p>
-                <div className="mt-4 overflow-hidden rounded-lg bg-black">
-                  <video
-                    aria-label="Live camera preview"
-                    autoPlay
-                    className="aspect-video w-full object-contain"
-                    muted
-                    playsInline
-                    ref={videoRef}
-                  />
-                </div>
-
-                {cameraStatus === 'requesting' && (
-                  <p className="mt-3 text-sm text-text-muted" role="status">
-                    Requesting camera and microphone access...
-                  </p>
-                )}
-                {cameraError && (
-                  <Alert className="mt-3" title="Camera unavailable" action={<Button variant="secondary" onClick={() => setCameraRetry((current) => current + 1)}>Retry camera</Button>}>
-                    {cameraError}
-                  </Alert>
-                )}
-
-                {!isRecording && !isStartingRecording && (
-                  <>
-                    <Select
-                      id="speaking-duration"
-                      label="Speaking time (maximum 5 minutes)"
-                      className="mt-5"
-                      value={speakingSeconds}
-                      onChange={(event) => setSpeakingSeconds(Number(event.target.value))}
-                    >
-                      {speakingDurations.map((seconds) => (
-                        <option key={seconds} value={seconds}>
-                          {seconds < 120 ? `${seconds} seconds` : `${seconds / 60} minutes`}
-                        </option>
-                      ))}
-                    </Select>
-                    {take1 && (
-                      <p className="mt-2 text-sm text-text-subtle">
-                        Keep the same duration for an easier comparison, or choose another.
-                      </p>
-                    )}
-                    <Button className="mt-5 w-full" disabled={cameraStatus !== 'ready'} onClick={startRecording}>
-                      Start recording
-                    </Button>
-                  </>
-                )}
-
-                {isStartingRecording && (
-                  <p className="mt-5 text-center text-text-muted" role="status">
-                    Starting recording...
-                  </p>
-                )}
-
-                {isRecording && (
-                  <div className="mt-5">
-                    <p
-                      className={`text-center font-mono text-5xl font-bold tabular-nums ${
-                        !isPaused && remainingSeconds <= 10 ? 'text-warning' : ''
-                      }`}
-                      aria-live="off"
-                    >
-                      {formatTime(remainingSeconds)}
-                    </p>
-                    <div
-                      className="mt-4 h-3 overflow-hidden rounded-full bg-border"
-                      role="progressbar"
-                      aria-label="Recording progress"
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={Math.round(recordingProgress)}
-                    >
-                      <div
-                        className="h-full rounded-full bg-accent-hover transition-[width] duration-100"
-                        style={{ width: `${recordingProgress}%` }}
-                      />
-                    </div>
-                    <p className="mt-2 text-center text-sm text-text-muted">
-                      {formatTime(Math.max(0, speakingSeconds - remainingSeconds))} elapsed
-                      {' / '}
-                      {formatTime(speakingSeconds)}
-                    </p>
-                    {!isPaused && remainingSeconds <= 10 && (
-                      <p className="mt-2 text-center font-semibold text-warning">
-                        Wrap up your final thought.
-                      </p>
-                    )}
-                    <p className="mt-3 text-center text-sm text-text-muted">
-                      {isPaused ? 'Paused · timer stopped' : 'Recording · 350 kbps target video bitrate'}
-                    </p>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                      <Button
-                        variant="secondary"
-                        disabled={isFinishingRecording}
-                        onClick={toggleRecordingPause}
-                      >
-                        {isPaused ? 'Resume recording' : 'Pause recording'}
-                      </Button>
-                      <Button
-                        disabled={isFinishingRecording}
-                        onClick={finishRecording}
-                      >
-                        {isFinishingRecording ? 'Saving recording...' : 'Finish & review'}
-                      </Button>
-                    </div>
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] lg:items-start lg:justify-center lg:gap-8 xl:grid-cols-[minmax(0,760px)_minmax(320px,360px)]">
+                <Card className="min-w-0 p-3 sm:p-5">
+                  <p className="section-label">Camera preview</p>
+                  <div className="mt-3 h-[min(58vh,560px)] min-h-[280px] overflow-hidden rounded-lg border-[1.5px] border-ink bg-paper-deep lg:h-[560px]">
+                    <video
+                      aria-label="Live camera preview"
+                      autoPlay
+                      className="h-full w-full object-cover"
+                      muted
+                      playsInline
+                      ref={videoRef}
+                    />
                   </div>
-                )}
+                  {cameraStatus === 'requesting' && (
+                    <p className="mt-3 text-sm text-muted" role="status">
+                      Requesting camera and microphone access...
+                    </p>
+                  )}
+                </Card>
 
-                {mediaError && <Alert className="mt-3" title="Recording error">{mediaError}</Alert>}
-              </Card>
+                <Card className="min-w-0 p-4 sm:p-6 lg:sticky lg:top-[88px]">
+                  <p className="section-label">{trackLabel} · Speaking round</p>
+                  <h2 className="mt-3 font-display text-xl font-semibold italic leading-7">{topic.text}</h2>
+                  <p className="mt-4 text-sm leading-6 text-muted">
+                    {isPaused
+                      ? 'Recording and timer are paused. Your camera preview remains live.'
+                      : isRecording
+                        ? 'Your notes are hidden while you speak.'
+                        : 'Your notes will be hidden once recording starts.'}
+                  </p>
+
+                  {cameraError && (
+                    <Alert className="mt-4" title="Camera unavailable" action={<Button variant="secondary" onClick={() => setCameraRetry((current) => current + 1)}>Retry camera</Button>}>
+                      {cameraError}
+                    </Alert>
+                  )}
+
+                  {!isRecording && !isStartingRecording && (
+                    <>
+                      <Select
+                        id="speaking-duration"
+                        label="Speaking time (maximum 5 minutes)"
+                        className="mt-5"
+                        value={speakingSeconds}
+                        onChange={(event) => setSpeakingSeconds(Number(event.target.value))}
+                      >
+                        {speakingDurations.map((seconds) => (
+                          <option key={seconds} value={seconds}>
+                            {seconds < 120 ? `${seconds} seconds` : `${seconds / 60} minutes`}
+                          </option>
+                        ))}
+                      </Select>
+                      {take1 && (
+                        <p className="mt-2 text-sm text-muted">
+                          Keep the same duration for an easier comparison, or choose another.
+                        </p>
+                      )}
+                      <Button className="mt-5 w-full" disabled={cameraStatus !== 'ready'} onClick={startRecording}>
+                        Start recording
+                      </Button>
+                    </>
+                  )}
+
+                  {isStartingRecording && (
+                    <p className="mt-5 text-center text-muted" role="status">
+                      Starting recording...
+                    </p>
+                  )}
+
+                  {isRecording && (
+                    <div className="mt-5">
+                      <p
+                        className={`text-center font-display text-[84px] font-medium leading-none tabular-nums lg:text-[104px] ${
+                          !isPaused && remainingSeconds <= 10 ? 'text-accent' : 'text-ink'
+                        }`}
+                        aria-live="off"
+                      >
+                        {formatTime(remainingSeconds)}
+                      </p>
+                      <div
+                        className="mt-4 h-1 overflow-hidden bg-paper-deep"
+                        role="progressbar"
+                        aria-label="Recording progress"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(recordingProgress)}
+                      >
+                        <div
+                          className={`h-full transition-[width] duration-200 ${!isPaused && remainingSeconds <= 10 ? 'bg-accent' : 'bg-ink'}`}
+                          style={{ width: `${recordingProgress}%` }}
+                        />
+                      </div>
+                      <p className="mt-2 text-center text-sm text-muted">
+                        {formatTime(Math.max(0, speakingSeconds - remainingSeconds))} elapsed
+                        {' / '}
+                        {formatTime(speakingSeconds)}
+                      </p>
+                      {!isPaused && remainingSeconds <= 10 && (
+                        <p className="mt-2 text-center font-semibold text-accent">
+                          Wrap up your final thought.
+                        </p>
+                      )}
+                      <p className="mt-3 text-center text-sm text-muted">
+                        {isPaused ? 'Paused · timer stopped' : 'Your notes are hidden while you speak.'}
+                      </p>
+                      <div className="sticky bottom-2 mt-4 grid gap-3 bg-paper py-2 sm:grid-cols-2 lg:static lg:py-0">
+                        <Button
+                          variant="secondary"
+                          disabled={isFinishingRecording}
+                          onClick={toggleRecordingPause}
+                        >
+                          {isPaused ? 'Resume recording' : 'Pause recording'}
+                        </Button>
+                        <Button
+                          disabled={isFinishingRecording}
+                          onClick={finishRecording}
+                        >
+                          {isFinishingRecording ? 'Saving recording...' : 'Stop & review'}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {mediaError && <Alert className="mt-3" title="Recording error">{mediaError}</Alert>}
+                </Card>
+              </div>
             )}
 
             {stage === 'review' && take1 && (
@@ -925,12 +976,12 @@ export default function Practice() {
                 <div className="mt-5 space-y-5">
                   <div>
                     <h3 className="font-semibold">Take 1 · {blobSize(take1.blob)}</h3>
-                    <video className="mt-2 w-full rounded-lg border border-border bg-black" controls playsInline src={take1.url} />
+                    <video className="mt-2 w-full rounded-lg border-[1.5px] border-ink bg-ink" controls playsInline src={take1.url} />
                   </div>
                   {take2 && (
                     <div>
                       <h3 className="font-semibold">Take 2 · {blobSize(take2.blob)}</h3>
-                      <video className="mt-2 w-full rounded-lg border border-border bg-black" controls playsInline src={take2.url} />
+                      <video className="mt-2 w-full rounded-lg border-[1.5px] border-ink bg-ink" controls playsInline src={take2.url} />
                     </div>
                   )}
                 </div>
@@ -1011,12 +1062,13 @@ export default function Practice() {
                 <p className="mt-2 text-text-muted">
                   Your selected recording was uploaded securely and your attempt was saved.
                 </p>
-                <Link
-                  className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-border-strong bg-surface-raised px-4 py-2.5 font-semibold hover:bg-border"
-                  to="/prep"
+                <Button
+                  className="mt-5 w-full"
+                  onClick={onBack}
+                  variant="secondary"
                 >
-                  Back to daily prep
-                </Link>
+                  Back to topic
+                </Button>
               </Card>
             )}
           </div>

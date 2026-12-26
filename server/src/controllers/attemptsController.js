@@ -1,10 +1,12 @@
 import Attempt from '../models/Attempt.js';
 import Topic from '../models/Topic.js';
-import CoachingProfile from '../models/CoachingProfile.js';
 import { createPrivateVideoUrl } from '../services/cloudinaryDeliveryService.js';
+import { deletePrivateVideo } from '../services/cloudinaryDeletionService.js';
 import { analyzeAttemptVideo } from '../services/attemptAnalysisService.js';
 import { consumeAnalysisRateLimit } from '../middleware/analysisRateLimit.js';
 import { isCloudinaryPublicIdOwnedByUser } from '../services/attemptService.js';
+import { recomputeCoachingProfile } from '../services/coachingProfileService.js';
+import { recomputeStreak } from '../services/streakService.js';
 import { getIstDateString } from '../utils/istDate.js';
 import { buildCoachingHistory } from '../services/coachingHistory.js';
 
@@ -23,6 +25,7 @@ function toAttemptResponse(attempt) {
     bytes: attempt.bytes,
     mimeType: attempt.mimeType,
     status: attempt.status,
+    pendingDeletion: attempt.pendingDeletion,
     transcript: attempt.transcript,
     metrics: attempt.metrics,
     scorecard: attempt.scorecard,
@@ -32,57 +35,6 @@ function toAttemptResponse(attempt) {
     analyzedAt: attempt.analyzedAt,
     createdAt: attempt.createdAt,
   };
-}
-
-export async function updateCoachingProfile({ userId, track, scorecard }) {
-  const profile = await CoachingProfile.findOne({ user: userId });
-  const profileTagCounts = profile?.tagCounts;
-  const tagCounts = profileTagCounts instanceof Map
-    ? Object.fromEntries(profileTagCounts)
-    : { ...(profileTagCounts?.toObject?.() || profileTagCounts || {}) };
-
-  for (const mistake of scorecard.mistakes || []) {
-    tagCounts[mistake.tag] = (tagCounts[mistake.tag] || 0) + 1;
-  }
-
-  const strengths = [];
-  if (scorecard.structureScore.score >= 8) strengths.push('structure');
-  if (scorecard.contentScore.score >= 8) strengths.push('content');
-  if (scorecard.deliveryScore.score >= 8) strengths.push('delivery');
-
-  const recentAttempts = await Attempt.find({
-    user: userId,
-    track,
-    status: 'analyzed',
-  })
-    .sort({ analyzedAt: -1 })
-    .limit(5)
-    .lean();
-
-  const average = (field) => {
-    if (recentAttempts.length === 0) return 0;
-    return recentAttempts.reduce((sum, attempt) => (
-      sum + attempt.scorecard[field].score
-    ), 0) / recentAttempts.length;
-  };
-
-  await CoachingProfile.findOneAndUpdate(
-    { user: userId },
-    {
-      $set: {
-        tagCounts,
-        lastFocus: scorecard.focusForNext || scorecard.nextAttemptFocus,
-        strengths: [...new Set([...(profile?.strengths || []), ...strengths])].slice(-5),
-        rollingAverages: {
-          structure: average('structureScore'),
-          content: average('contentScore'),
-          delivery: average('deliveryScore'),
-          sampleCount: recentAttempts.length,
-        },
-      },
-    },
-    { upsert: true, returnDocument: 'after' },
-  );
 }
 
 export async function createAttempt(request, response, next) {
@@ -112,7 +64,13 @@ export async function createAttempt(request, response, next) {
           message: 'This uploaded video is already attached to another attempt.',
         });
       }
+      if (existingAttempt.pendingDeletion) {
+        return response.status(409).json({
+          message: 'This attempt is pending deletion.',
+        });
+      }
 
+      await recomputeStreak(request.user._id);
       return response.status(200).json({
         attempt: toAttemptResponse(existingAttempt),
       });
@@ -140,6 +98,7 @@ export async function createAttempt(request, response, next) {
       mimeType,
     });
 
+    await recomputeStreak(request.user._id);
     return response.status(201).json({
       attempt: toAttemptResponse(attempt),
     });
@@ -148,6 +107,12 @@ export async function createAttempt(request, response, next) {
       try {
         const existingAttempt = await Attempt.findOne({ cloudinaryPublicId });
         if (existingAttempt && existingAttempt.user.toString() === request.user.id) {
+          if (existingAttempt.pendingDeletion) {
+            return response.status(409).json({
+              message: 'This attempt is pending deletion.',
+            });
+          }
+          await recomputeStreak(request.user._id);
           return response.status(200).json({
             attempt: toAttemptResponse(existingAttempt),
           });
@@ -169,7 +134,11 @@ export async function createAttempt(request, response, next) {
 export async function getAttemptVideoUrl(request, response, next) {
   try {
     const attempt = await Attempt.findById(request.validated.params.id);
-    if (!attempt || attempt.user.toString() !== request.user.id) {
+    if (
+      !attempt
+      || attempt.user.toString() !== request.user.id
+      || attempt.pendingDeletion
+    ) {
       return response.status(404).json({ message: 'Attempt not found.' });
     }
 
@@ -188,12 +157,72 @@ export async function getAttempt(request, response, next) {
     const attempt = await Attempt.findOne({
       _id: request.validated.params.id,
       user: request.user._id,
+      pendingDeletion: { $ne: true },
     });
     if (!attempt) {
       return response.status(404).json({ message: 'Attempt not found.' });
     }
 
     return response.status(200).json({ attempt: toAttemptResponse(attempt) });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function deleteAttempt(request, response, next) {
+  try {
+    const attemptFilter = {
+      _id: request.validated.params.id,
+      user: request.user._id,
+      status: { $ne: 'analyzing' },
+    };
+    const attempt = await Attempt.findOneAndUpdate(
+      attemptFilter,
+      { $set: { pendingDeletion: true } },
+      { returnDocument: 'after' },
+    );
+
+    if (!attempt) {
+      const existingAttempt = await Attempt.findOne({
+        _id: request.validated.params.id,
+        user: request.user._id,
+      }).select('status');
+      if (!existingAttempt) {
+        return response.status(404).json({ message: 'Attempt not found.' });
+      }
+      return response.status(409).json({
+        message: 'An attempt cannot be deleted while it is being analyzed.',
+      });
+    }
+
+    try {
+      await deletePrivateVideo(attempt.cloudinaryPublicId);
+    } catch (error) {
+      console.error('Attempt media deletion failed:', {
+        errorName: error?.name || 'Error',
+        statusCode: Number(error?.statusCode) || null,
+      });
+      const deletionError = new Error(
+        'Unable to delete the video; the attempt remains pending deletion.',
+        { cause: error },
+      );
+      deletionError.statusCode = Number(error?.statusCode) || 502;
+      return next(deletionError);
+    }
+
+    await recomputeStreak(request.user._id);
+    await recomputeCoachingProfile(request.user._id);
+
+    const deletion = await Attempt.deleteOne({
+      _id: request.validated.params.id,
+      user: request.user._id,
+      pendingDeletion: true,
+    });
+    if (deletion.deletedCount !== 1) {
+      return response.status(404).json({ message: 'Attempt not found.' });
+    }
+
+    return response.status(200).json({ message: 'Attempt deleted.' });
   } catch (error) {
     return next(error);
   }
@@ -249,6 +278,11 @@ export async function analyzeAttempt(request, response, next) {
     if (!attempt) {
       return response.status(404).json({ message: 'Attempt not found.' });
     }
+    if (attempt.pendingDeletion) {
+      return response.status(409).json({
+        message: 'This attempt is pending deletion.',
+      });
+    }
     if (attempt.status === 'analyzed') {
       return response.status(200).json({ attempt: toAttemptResponse(attempt) });
     }
@@ -272,6 +306,7 @@ export async function analyzeAttempt(request, response, next) {
     const claimedAttempt = await Attempt.findOneAndUpdate(
       {
         ...attemptFilter,
+        pendingDeletion: { $ne: true },
         $or: [
           { status: { $in: ['uploaded', 'failed'] } },
           {
@@ -328,11 +363,7 @@ export async function analyzeAttempt(request, response, next) {
         },
         { returnDocument: 'after' },
       );
-      await updateCoachingProfile({
-        userId: request.user._id,
-        track: claimedAttempt.track,
-        scorecard,
-      });
+      await recomputeCoachingProfile(request.user._id);
 
       return response.status(200).json({
         attempt: toAttemptResponse(analyzedAttempt),

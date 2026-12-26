@@ -69,6 +69,10 @@ const attemptSchema = new mongoose.Schema(
       default: 'uploaded',
       required: true,
     },
+    pendingDeletion: {
+      type: Boolean,
+      default: false,
+    },
     transcript: {
       type: mongoose.Schema.Types.Mixed,
     },
